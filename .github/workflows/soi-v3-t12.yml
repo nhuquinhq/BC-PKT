@@ -19,6 +19,7 @@ on:
 
 env:
   FID12: "13WFqLI8EdMOleeLOgIF9cwdlHew5tORMtv9z0732vO0"
+  PUB12: "2PACX-1vQ5lsKomgIdQX8JRhmK3hfCvyfD1-d6D1Jb9SFsDOXf0nv5BtmWVfm1OF8U1GdPu8Ul6YX6dlXZwh6h"
   PUB11: "2PACX-1vQKVL2GuVWoliN6Az9xj4DNHsEV1o_nZNfBwOjHbNJsCWRhBKoiNrLEHngslyin06O3u_31ArJjyVsm"
   GOC: "https://bc-pkt.vercel.app"
 
@@ -36,8 +37,9 @@ jobs:
               -o "$out" -w '%{http_code}|%{time_total}s|%{size_download}' 2>/dev/null || echo '000|het gio|0')
             echo "   $ten: $r" | tee -a /tmp/kq.log
           }
-          qua "T12 export gid=0         " "https://docs.google.com/spreadsheets/d/$FID12/edit?gid=0"         0         /tmp/a.json
-          qua "T12 export gid=554021263 " "https://docs.google.com/spreadsheets/d/$FID12/edit?gid=554021263" 554021263 /tmp/b.json
+          qua "T12 cong bo gid=0        " "https://docs.google.com/spreadsheets/d/e/$PUB12/pubhtml?gid=0&single=true" 0 /tmp/a.json
+          qua "T12 export  gid=0        " "https://docs.google.com/spreadsheets/d/$FID12/edit?gid=0"         0         /tmp/b.json
+          qua "T12 export  gid=554021263" "https://docs.google.com/spreadsheets/d/$FID12/edit?gid=554021263" 554021263 /tmp/d.json
           qua "T11 cong bo gid=0        " "https://docs.google.com/spreadsheets/d/e/$PUB11/pubhtml?gid=0&single=true" 0 /tmp/c.json
 
       - name: Soi khuon cot va dong bat thuong
@@ -56,8 +58,8 @@ jobs:
           n = lambda x: f'{x:,.0f}'.replace(',', '.')
           CAN = {'OD000000167731428', 'K7378210'}
 
-          for ten, f in (('T12 gid=0', '/tmp/a.json'), ('T12 gid=554021263', '/tmp/b.json'),
-                         ('T11 gid=0', '/tmp/c.json')):
+          for ten, f in (('T12 cong bo gid=0', '/tmp/a.json'), ('T12 export gid=0', '/tmp/b.json'),
+                         ('T12 export gid=554021263', '/tmp/d.json'), ('T11 cong bo gid=0', '/tmp/c.json')):
               print(f'\n##### {ten}')
               try: j = json.load(open(f))
               except Exception as e: print(f'  khong doc duoc: {e}'); continue
