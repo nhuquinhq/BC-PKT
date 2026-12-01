@@ -185,6 +185,7 @@ async function docLive({ urls, gids, urlbs = [], url2s, gid2s, san2, moi = false
          Lấy nhầm doanh thu gộp thì tỷ giá suy ngược ra vống lên đúng bằng
          phần phí sàn — đã dính, bot báo 26.073 thay vì 25.282. */
       if (!p.meta.co_thanh_tien) {
+        const loaiBo = new Set();
         for (const r of p.rows) {
           if (r.sc !== 'ok') continue;
           const re = tg.re(r.sortKey);
@@ -214,7 +215,11 @@ async function docLive({ urls, gids, urlbs = [], url2s, gid2s, san2, moi = false
               });
             }
             usdNgoNghi += r.dthu_thuc;
-            r.sc = 'other';
+            /* LOẠI HẲN DÒNG, không chỉ đánh dấu. Bản đầu tôi đặt sc='other'
+               tưởng là bỏ được, nhưng aggregate() chỉ bỏ 'fail' và 'huy' —
+               'other' rơi vào nhánh thường và VẪN được cộng, nên chốt không
+               ăn gì: đo lại thấy tháng 12 vẫn 13.431,9 USD/đơn. */
+            loaiBo.add(r);
             continue;
           }
           r.ty_gia_tuan = re;
@@ -224,6 +229,7 @@ async function docLive({ urls, gids, urlbs = [], url2s, gid2s, san2, moi = false
           r.loi_nhuan = r.thanh_tien - r.gia_von;
           quyDoiVnd += 1;
         }
+        if (loaiBo.size) p.rows = p.rows.filter((r) => !loaiBo.has(r));
       }
       mainRows = mainRows.concat(p.rows);
     } catch (e) {
