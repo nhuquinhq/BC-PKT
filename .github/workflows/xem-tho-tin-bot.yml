@@ -1,0 +1,13 @@
+name: Xem tho tin bot
+on:
+  workflow_dispatch: {}
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          curl -sS -m 290 -o /tmp/pv.json -w 'HTTP %{http_code} · %{time_total}s\n' \
+            "https://bc-pkt.vercel.app/api/bot/cpv?preview=1" || true
+          echo '--- nguyen van 1200 ky tu dau ---'
+          head -c 1200 /tmp/pv.json; echo
