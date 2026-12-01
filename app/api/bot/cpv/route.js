@@ -244,6 +244,7 @@ export async function GET(request) {
   const origin = new URL(request.url).origin;
   let detail;
   let nguonCuGiay = 0;
+  let loiNguon = '';
   try {
     const res = await docSoLieu(new Request(`${origin}/api/cpv?${qs}`));
     const json = await res.json();
@@ -254,6 +255,7 @@ export async function GET(request) {
        thì docLive không chạy nên nguon_cu_giay vẫn là 0 của lần tính trước —
        chỉ nhìn nó thôi là bỏ lọt đúng kiểu cũ vừa dính. */
     nguonCuGiay = Math.max(json.meta?.nguon_cu_giay || 0, json.meta?.bo_nho?.tuoi_giay || 0);
+    loiNguon = json.meta?.main_error || '';
   } catch (e) {
     await ghiVet(`ĐỌC SỐ LỖI: ${e.message}`);
     /* Đọc hụt thì TRẢ LẠI LƯỢT ngay, đừng ôm khoá 10 phút — chuyến ping kế
@@ -382,6 +384,37 @@ export async function GET(request) {
   };
 
   /* ---------- Tin 1: Báo cáo CPV tổng ---------- */
+  /* THÁNG ĐANG CHẠY KHÔNG CÓ DÒNG NÀO -> KHÔNG ĐƯỢC BẮN SỐ 0.
+     Ngày 01/12 bot bắn "GMV 0 đ · 0 đơn · 🔴 ▼100%" ba lần trong ngày, đọc
+     như doanh thu sụp hoàn toàn, trong khi thật ra nguồn tháng 12 chưa cắm
+     được (file chị Quinh đưa trả HTTP 401 — chưa mở quyền xem). Số 0 nhân
+     với phép so cùng kỳ ra đúng -100%, tức càng thiếu dữ liệu thì con số
+     càng kịch tính. Chặn hẳn: nói ra là chưa có số, kèm nguyên nhân đọc
+     được, và bỏ mọi khối % vì không có gì để so.
+     Mốc là SỐ ĐƠN của cả tháng: tháng 10 và 11 ngày nào cũng 400–800 đơn
+     nên 0 đơn giữa trưa không phải trạng thái kinh doanh thật. */
+  const coSoThang = donThang > 0;
+  const canhBaoThieuSo = (() => {
+    if (coSoThang) return '';
+    const c = [
+      `🤖 <b>Báo cáo CPV theo BE</b> — ${now.gio} ${ngay}`,
+      '',
+      `⚠️ <b>CHƯA CÓ SỐ THÁNG ${thang}</b>`,
+      'Nguồn đơn hàng của tháng đang chạy không trả về dòng nào, nên bot KHÔNG bắn số.',
+      loiNguon
+        ? `Lỗi đọc nguồn: ${loiNguon}`
+        : 'Thường là do chưa cắm file tháng mới, hoặc file chưa mở quyền "Anyone with the link → Viewer".',
+    ];
+    if (coCungKy) {
+      const usdCk = sum(cungKy, 'doanh_thu_usd');
+      const gmvCk = sum(cungKy, 'thanh_tien');
+      const donCk = sum(cungKy, 'so_don');
+      c.push('');
+      c.push(`<i>Để tham chiếu — cùng kỳ 01–${String(soNgay).padStart(2, '0')}/${String(thangTruoc).padStart(2, '0')}: ${fmtUsd(usdCk)} · ${fmtVnd(gmvCk)} · ${donCk.toLocaleString('vi-VN')} đơn</i>`);
+    }
+    c.push(`🔗 bc-pkt.vercel.app/bao-cao/pkt8`);
+    return c.join('\n');
+  })();
   const lines = [
     `🤖 <b>Báo cáo CPV theo BE</b> — ${now.gio} ${ngay}`,
     '',
@@ -602,8 +635,10 @@ export async function GET(request) {
     return Response.json({
       sent: false,
       reason: preview ? 'preview' : 'Chưa cấu hình TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID trên Vercel',
-      message: text1,
-      message2: text2,
+      /* Thiếu số thì preview phải cho xem ĐÚNG tin sẽ gửi, tức bản cảnh báo,
+         không phải bản số 0 — không thì xem preview tưởng vẫn bắn số. */
+      message: coSoThang ? text1 : canhBaoThieuSo,
+      message2: coSoThang ? text2 : null,
       chart_url: chart1Url,
       chart2_url: chart2Url,
     });
@@ -635,6 +670,16 @@ export async function GET(request) {
   };
 
   try {
+    /* Thiếu số cả tháng thì GỬI MỘT TIN CẢNH BÁO, không vẽ biểu đồ (không có
+       gì để vẽ) và không gửi tin 2. Vẫn phải GỬI chứ không im lặng: im lặng
+       là lỗi đã trả giá ở job chụp — hỏng mà không ai thấy còn tệ hơn hỏng
+       mà báo đỏ. */
+    if (!coSoThang) {
+      const tinCanh = await guiTin(canhBaoThieuSo, null, '');
+      if (!tinCanh.ok) throw new Error(tinCanh.loi || 'Telegram từ chối');
+      await ghiVet(`ĐÃ GỬI cảnh báo THIẾU SỐ tháng ${thang}`);
+      return Response.json({ sent: true, canh_bao: 'thieu so thang dang chay', loi_nguon: loiNguon || null, tin: tinCanh });
+    }
     const tin1 = await guiTin(text1, chart1Url, `📊 GMV theo ngày & lũy kế — tháng ${thang}`);
     const tin2 = await guiTin(text2, chart2Url, `📊 GMV USD theo sàn — tháng ${thang}`);
     if (!tin1.ok || !tin2.ok) throw new Error(tin1.loi || tin2.loi || 'Telegram từ chối');
