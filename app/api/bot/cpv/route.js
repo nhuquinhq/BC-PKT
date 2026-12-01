@@ -245,6 +245,7 @@ export async function GET(request) {
   let detail;
   let nguonCuGiay = 0;
   let loiNguon = '';
+  let donNgoNghi = [];
   try {
     const res = await docSoLieu(new Request(`${origin}/api/cpv?${qs}`));
     const json = await res.json();
@@ -256,6 +257,7 @@ export async function GET(request) {
        chỉ nhìn nó thôi là bỏ lọt đúng kiểu cũ vừa dính. */
     nguonCuGiay = Math.max(json.meta?.nguon_cu_giay || 0, json.meta?.bo_nho?.tuoi_giay || 0);
     loiNguon = json.meta?.main_error || '';
+    donNgoNghi = json.meta?.don_ngo_nghi || [];
   } catch (e) {
     await ghiVet(`ĐỌC SỐ LỖI: ${e.message}`);
     /* Đọc hụt thì TRẢ LẠI LƯỢT ngay, đừng ôm khoá 10 phút — chuyến ping kế
@@ -478,6 +480,19 @@ export async function GET(request) {
     const doc = phut >= 60 ? `${Math.floor(phut / 60)}h${String(phut % 60).padStart(2, '0')}` : `${phut} phút`;
     lines.push('');
     lines.push(`⚠️ <b>Số đọc từ bản lưu ${doc} trước</b> — Google đang xuất hụt file BE, chưa lấy được bản mới.`);
+  }
+  /* Đơn bị loại vì ô tiền lẫn đơn vị. PHẢI nêu tên: bỏ âm thầm thì một đơn
+     lớn thật biến mất mà không ai biết, mà để nguyên thì một ô ghi VND trong
+     cột USD làm GMV sai cả nghìn lần (01/12: hai dòng KL1 ghi 2.335.651 và
+     141.808 USD, đủ để đẩy GMV ngày lên ~59 nghìn tỷ đồng). */
+  if (donNgoNghi.length) {
+    lines.push('');
+    lines.push(`⚠️ <b>Đã loại ${donNgoNghi.length} đơn nghi ghi sai đơn vị tiền</b> (ô USD mà điền số VND):`);
+    for (const d of donNgoNghi.slice(0, 5)) {
+      lines.push(`· ${d.san} ${d.order_id} — ${d.ngay}: ${Math.round(d.doanh_thu_usd).toLocaleString('vi-VN')}`);
+    }
+    if (donNgoNghi.length > 5) lines.push(`· … còn ${donNgoNghi.length - 5} đơn nữa`);
+    lines.push('<i>Số ở trên CHƯA gồm các đơn này. Sửa ô trong file là bot tự đúng lại.</i>');
   }
   lines.push(`🔗 bc-pkt.vercel.app/bao-cao/pkt8`);
   const text1 = lines.join('\n');

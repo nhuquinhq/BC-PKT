@@ -166,6 +166,10 @@ async function docLive({ urls, gids, urlbs = [], url2s, gid2s, san2, moi = false
   let mainOkCount = 0;
   let quyDoiVnd = 0; /* số đơn phải tự quy đổi USD → VND vì file thiếu cột */
   let ngoaiBangTyGia = 0; /* đơn có ngày nằm trước mốc đầu của bảng tỷ giá */
+  /* Xem khối chặn ô tiền lẫn đơn vị ở dưới. */
+  const NGUONG_USD_MOI_DON = 5000;
+  const donNgoNghi = [];
+  let usdNgoNghi = 0;
   for (let i = 0; i < loaded.length; i++) {
     try {
       if (loaded[i].err) throw loaded[i].err;
@@ -185,6 +189,34 @@ async function docLive({ urls, gids, urlbs = [], url2s, gid2s, san2, moi = false
           if (r.sc !== 'ok') continue;
           const re = tg.re(r.sortKey);
           if (!re) { ngoaiBangTyGia += 1; continue; }
+          /* CHẶN Ô TIỀN LẪN ĐƠN VỊ. Nguồn "Báo cáo đơn hàng V3" nhiều lần có ô
+             ghi VND trong cột USD, và chỉ ở ĐƯỜNG QUY ĐỔI này một ô như vậy
+             mới nổ: nhân thêm tỷ giá là ra số vô nghĩa.
+               T10  cột Giá vốn   27 dòng ghi VND
+               T11  cột Doanh thu  3 dòng (14412 · 12300 · 1396) → GMV ngày
+                    02/11 phồng từ ~165 tr lên 861 tr
+               T12  cột Doanh thu  2 dòng, cùng sàn KL1: 2.335.651 và 141.808
+                    → nếu để nguyên, GMV ngày 01/12 thành ~59 NGHÌN TỶ đồng
+             Ngưỡng 5.000 USD/đơn: đơn thật to nhất đo được trong tháng 10 và
+             11 là 1.760 USD (EL1), nên 5.000 là rất rộng — nó không cắt đơn
+             thật, chỉ cắt ô nhập sai đơn vị.
+             KHÔNG bỏ âm thầm: dòng bị loại được ghi lại và trả ra meta để bot
+             và trang nêu tên đơn, vì bỏ im lặng thì một đơn lớn thật sẽ biến
+             mất mà không ai biết. */
+          if (r.dthu_thuc > NGUONG_USD_MOI_DON || r.doanh_thu_usd > NGUONG_USD_MOI_DON) {
+            if (donNgoNghi.length < 50) {
+              donNgoNghi.push({
+                order_id: r.id,
+                san: r.san,
+                ngay: r.ngay,
+                doanh_thu_usd: r.doanh_thu_usd,
+                dthu_thuc: r.dthu_thuc,
+              });
+            }
+            usdNgoNghi += r.dthu_thuc;
+            r.sc = 'other';
+            continue;
+          }
           r.ty_gia_tuan = re;
           r.thanh_tien = r.dthu_thuc * re;
           r.gia_von = r.gia_von * tg.co(r.sortKey);
@@ -355,7 +387,7 @@ async function docLive({ urls, gids, urlbs = [], url2s, gid2s, san2, moi = false
     nc: r.nguon === 'dh' && r.sc === 'ok' && r.thanh_tien > 0 && !r.gia_von ? 1 : 0,
   }));
 
-  return { all, api_file, dupList, mainMeta, apiMeta, dedup, outOfRange, apiNoCost, mainErrors, sanBu, vetFile, quyDoiVnd, ngoaiBangTyGia, tyGiaMeta: { so_tuan: tg.soTuan, moi_nhat: tg.moiNhat, doc_tu_file: tg.tuFile } };
+  return { all, api_file, dupList, mainMeta, apiMeta, dedup, outOfRange, apiNoCost, mainErrors, sanBu, vetFile, quyDoiVnd, ngoaiBangTyGia, donNgoNghi, usdNgoNghi, tyGiaMeta: { so_tuan: tg.soTuan, moi_nhat: tg.moiNhat, doc_tu_file: tg.tuFile } };
 }
 
 /* Bản GỌN để cất vào bộ nhớ đệm: đã gộp theo Ngày × Sàn × SPDV nên nhẹ hơn
@@ -391,6 +423,10 @@ function goiGon(kq) {
       ty_gia_cap_nhat: kq.quyDoiVnd ? TY_GIA_CAP_NHAT : null,
       ty_gia: kq.tyGiaMeta || null,
       ngoai_bang_ty_gia: kq.ngoaiBangTyGia || 0,
+      /* Đơn bị loại vì ô tiền lẫn đơn vị — xem khối chặn trong docLive. Trả ra
+         để bot và trang nêu tên đơn chứ không bỏ âm thầm. */
+      don_ngo_nghi: kq.donNgoNghi || [],
+      usd_ngo_nghi: kq.usdNgoNghi || 0,
     },
   };
 }
