@@ -21,6 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Keo luoi tho
         run: |
           curl -sS -m 290 -G "$GOC/api/sheet" \
@@ -28,31 +33,9 @@ jobs:
             --data-urlencode "gid=$GID" --data-urlencode 'raw=1' \
             -o /tmp/g.json -w 'api/sheet HTTP %{http_code} · %{time_total}s · %{size_download} byte\n' | tee -a /tmp/kq.log
 
-      - name: Liet ke chi tieu
+      - name: Dung tin mau (KHONG gui Telegram)
         run: |
-          python3 -I - <<'PY' | tee -a /tmp/kq.log
-          import json, re, unicodedata, datetime
-          j = json.load(open('/tmp/g.json'))
-          g = j.get('grid') or []
-          HDR = 4
-          cols = [str(c).strip() for c in g[HDR]]
-          # cot cua hom nay (gio VN = UTC+7)
-          hnay = (datetime.datetime.utcnow() + datetime.timedelta(hours=7)).strftime('%d/%m')
-          try: i_hnay = cols.index(hnay)
-          except ValueError: i_hnay = None
-          print(f'hom nay {hnay} -> cot [{i_hnay}] · Total [5] · TB/ngay [6]')
-          print()
-          print(f'{"dong":>4}  {"muc / nhom":28} {"trang thai":30} {"KPI":14} {"Total":>14} {"TB/ngay":>12} {"hom nay":>12}')
-          for k in range(HDR+1, len(g)):
-              r = [str(x).strip() for x in g[k]] + [''] * 40
-              muc, nhom, tt, kpi = r[0], r[1], r[2] or r[3], r[3]
-              if muc:
-                  print(f'\n== {muc[:70]}')
-                  continue
-              if not (nhom or tt or kpi): continue
-              print(f'{k:>4}  {(nhom or "")[:28]:28} {(r[3] or r[2])[:30]:30} {r[4][:14]:14} '
-                    f'{r[5][:14]:>14} {r[6][:12]:>12} {(r[i_hnay][:12] if i_hnay else ""):>12}')
-          PY
+          node scripts/tin-lsgd.mjs /tmp/g.json 2>>/tmp/kq.log | tee -a /tmp/kq.log
 
       - name: In lai ket qua
         if: always()
