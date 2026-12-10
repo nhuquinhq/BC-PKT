@@ -28,54 +28,30 @@ jobs:
             --data-urlencode "gid=$GID" --data-urlencode 'raw=1' \
             -o /tmp/g.json -w 'api/sheet HTTP %{http_code} · %{time_total}s · %{size_download} byte\n' | tee -a /tmp/kq.log
 
-      - name: Soi khuon
+      - name: Liet ke chi tieu
         run: |
           python3 -I - <<'PY' | tee -a /tmp/kq.log
-          import json, re, collections, unicodedata
-          bd = lambda s: ''.join(c for c in unicodedata.normalize('NFD', str(s or ''))
-                                 if unicodedata.category(c) != 'Mn').replace('đ','d').lower().strip()
-          def viNum(s):
-              s = str(s or '').strip().replace(' ', '')
-              if not s: return 0.0
-              if ',' in s: s = s.replace('.', '').replace(',', '.')
-              elif re.fullmatch(r'-?\d{1,3}(\.\d{3})+', s): s = s.replace('.', '')
-              try: return float(s)
-              except ValueError: return 0.0
-          n = lambda x: f'{x:,.0f}'.replace(',', '.')
-
+          import json, re, unicodedata, datetime
           j = json.load(open('/tmp/g.json'))
-          if j.get('error'):
-              print('LOI:', j['error'][:200]); raise SystemExit(0)
           g = j.get('grid') or []
-          print(f'{len(g)} dong · rong nhat {max((len(r) for r in g), default=0)} cot')
-          print('\n--- 12 dong dau, 14 o dau moi dong ---')
-          for i, r in enumerate(g[:12]):
-              print(f'[{i:>2}] ' + ' | '.join((str(x).strip() or '·')[:20] for x in r[:14]))
-
-          # Doan dong tieu de: dong co nhieu o chu nhat trong 25 dong dau
-          def diem(r):
-              return sum(1 for x in r if str(x).strip() and not re.fullmatch(r'[\d.,\s%-]*', str(x).strip()))
-          hdr = max(range(min(len(g), 25)), key=lambda i: diem(g[i])) if g else None
-          print(f'\n--- dong co nhieu o chu nhat: {hdr} ({diem(g[hdr])} o chu) ---')
-          cols = [str(c).strip() for c in g[hdr]]
-          for i, c in enumerate(cols):
-              if c: print(f'   [{i:>2}] {c[:46]}')
-
-          # Thong ke cot: bao nhieu o co so, bao nhieu o co ngay
-          print('\n--- kieu du lieu tung cot (tren 300 dong sau tieu de) ---')
-          mau = g[hdr+1:hdr+301]
-          NGAY = re.compile(r'\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}')
-          for i, c in enumerate(cols):
-              if not c: continue
-              vals = [str(r[i]).strip() for r in mau if i < len(r) and str(r[i]).strip()]
-              if not vals: print(f'   [{i:>2}] {c[:28]:28} TRONG'); continue
-              so = sum(1 for v in vals if re.fullmatch(r'-?[\d.,]+%?', v))
-              ng = sum(1 for v in vals if NGAY.search(v))
-              tong = sum(viNum(v) for v in vals) if so > len(vals)*0.8 else None
-              kieu = 'NGAY' if ng > len(vals)*0.5 else ('so' if so > len(vals)*0.8 else 'chu')
-              print(f'   [{i:>2}] {c[:28]:28} {len(vals):>4} o · {kieu:>4}'
-                    + (f' · tong {n(tong)}' if tong is not None else '')
-                    + f' · vd {vals[0][:22]!r}')
+          HDR = 4
+          cols = [str(c).strip() for c in g[HDR]]
+          # cot cua hom nay (gio VN = UTC+7)
+          hnay = (datetime.datetime.utcnow() + datetime.timedelta(hours=7)).strftime('%d/%m')
+          try: i_hnay = cols.index(hnay)
+          except ValueError: i_hnay = None
+          print(f'hom nay {hnay} -> cot [{i_hnay}] · Total [5] · TB/ngay [6]')
+          print()
+          print(f'{"dong":>4}  {"muc / nhom":28} {"trang thai":30} {"KPI":14} {"Total":>14} {"TB/ngay":>12} {"hom nay":>12}')
+          for k in range(HDR+1, len(g)):
+              r = [str(x).strip() for x in g[k]] + [''] * 40
+              muc, nhom, tt, kpi = r[0], r[1], r[2] or r[3], r[3]
+              if muc:
+                  print(f'\n== {muc[:70]}')
+                  continue
+              if not (nhom or tt or kpi): continue
+              print(f'{k:>4}  {(nhom or "")[:28]:28} {(r[3] or r[2])[:30]:30} {r[4][:14]:14} '
+                    f'{r[5][:14]:>14} {r[6][:12]:>12} {(r[i_hnay][:12] if i_hnay else ""):>12}')
           PY
 
       - name: In lai ket qua
