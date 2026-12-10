@@ -70,7 +70,7 @@ export function dungTin(grid, { ngay, gio }) {
     L.push('🧾 <b>Chất lượng giao dịch hôm nay:</b>');
     L.push(`Tổng đơn: <b>${so(tongNgay)}</b>`);
     L.push(
-      `DISPUTE (không ghi nhận DT): ${so(dis?.ngay || 0)} đơn` +
+      `DISPUTE (không ghi nhận doanh thu): ${so(dis?.ngay || 0)} đơn` +
         (tongNgay ? ` · ${so(((dis?.ngay || 0) / tongNgay) * 100, 1)}%` : '') +
         ` · ${usd(k.tien.dispute.usd?.ngay || 0)}`
     );
@@ -123,8 +123,8 @@ export function dungTin(grid, { ngay, gio }) {
       const dt = donThang.get(s.san);
       L.push(
         `${String(i + 1).padStart(2)}. <code>${s.san.padEnd(rong)}</code> ` +
-          `${usd0(s.ngay || 0)}${dn ? ` (${so(dn)}đ)` : ''}` +
-          ` · LK ${usd0(s.total || 0)}${dt ? ` (${so(dt)}đ)` : ''}`
+          `${usd0(s.ngay || 0)}${dn ? ` (${so(dn)} đơn)` : ''}` +
+          ` · Lũy kế ${usd0(s.total || 0)}${dt ? ` (${so(dt)} đơn)` : ''}`
       );
     });
     /* CHỐT CHÉO: cộng danh sách sàn phải bằng số REV của nhóm (mục B). Với
@@ -135,11 +135,11 @@ export function dungTin(grid, { ngay, gio }) {
     const sumThang = ds.reduce((a, s) => a + (s.total || 0), 0);
     const revNgay = k.tien.rev.usd?.ngay || 0;
     const revThang = k.tien.rev.usd?.total || 0;
-    L.push(`<b>Σ ${usd0(sumNgay)} · LK ${usd0(sumThang)}</b> — ${ds.length} tài khoản`);
+    L.push(`<b>Σ ${usd0(sumNgay)} · Lũy kế ${usd0(sumThang)}</b> — ${ds.length} tài khoản`);
     const lech = (a, b) => (b ? Math.abs(a - b) / b : a ? 1 : 0);
     if (lech(sumNgay, revNgay) > 0.005 || lech(sumThang, revThang) > 0.005) {
       L.push(
-        `⚠️ <b>Σ sàn không khớp số nhóm REV</b> (nhóm: ${usd0(revNgay)} · LK ${usd0(revThang)}) — ` +
+        `⚠️ <b>Σ sàn không khớp số nhóm REV</b> (nhóm: ${usd0(revNgay)} · Lũy kế ${usd0(revThang)}) — ` +
           'hai mục của file đang lệch nhau.'
       );
     }
