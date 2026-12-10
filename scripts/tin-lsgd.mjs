@@ -191,4 +191,7 @@ if (process.argv[1] && process.argv[1].endsWith('tin-lsgd.mjs')) {
   console.log(text.replace(/<\/?[bi]>/g, ''));
   console.error(`\n[soi] mục: ${kq.ten_muc.join(' | ')}`);
   console.error(`[soi] cột ngày: ${kq.ngay_cot} · số ngày: ${kq.so_ngay} · ${kq.san_tien.length} tài khoản ở mục C, ${kq.san_don.length} ở mục D`);
+  /* Số đơn lũy kế từng sàn không in ra tin — soi xem mục D có cột Total không. */
+  console.error(`[soi] mục D 3 dòng đầu: ${JSON.stringify(kq.san_don.slice(0, 3))}`);
+  console.error(`[soi] mục C 3 dòng đầu: ${JSON.stringify(kq.san_tien.slice(0, 3))}`);
 }
