@@ -1,0 +1,245 @@
+/* ============================================================
+   BOT bắn "CPV theo LSGD" vào TOPIC Telegram t.me/c/3918036673/1016.
+
+   Bốn khung giờ VN: 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy, còn
+   0h bắn CHỐT NGÀY HÔM TRƯỚC (ngày đã xong hẳn nên bỏ dòng "mới tới").
+   Mỗi khung một lần, cửa sổ rộng nguyên giờ, khóa chống bắn trùng đặt ở
+   Upstash KV. Đồng hồ là GitHub Actions gọi ?auto=1 mỗi 15 phút
+   (.github/workflows/bot-lsgd.yml) — server tự chọn thời điểm.
+
+   KHÓA KV ĐỂ RIÊNG (pkt:lsgd:...) chứ không dùng chung với bot CPV theo
+   BE: dùng chung thì con nào bắn trước là con kia bị coi như đã bắn và
+   im luôn cả ngày.
+
+   Nguồn là bảng ĐÃ GỘP SẴN theo nhóm × ngày, không có từng đơn, doanh
+   thu SAU phí sàn & phí rút — không so được với GMV của bot kia.
+
+   Tham số:
+   - ?auto=1      chế độ lịch: chỉ bắn trong khung, mỗi khung một lần
+   - ?chot=1      bắn CHỐT NGÀY HÔM TRƯỚC (khung 0h tự bật)
+   - ?tay=1       bắn ngay, bỏ qua khung giờ (dùng khi gọi tay)
+   - ?preview=1   dựng tin nhưng KHÔNG gửi, trả về để xem
+   - ?trangthai=1 tra hôm nay khung nào đã bắn, không gửi gì
+
+   Env trên Vercel: TELEGRAM_BOT_TOKEN (bắt buộc), CRON_SECRET (tuỳ chọn).
+   Chỗ nhận lấy từ BOT_LSGD_SHEET; đổi nhóm/topic thì đặt
+   TELEGRAM_CHAT_ID_LSGD / TELEGRAM_THREAD_LSGD để đè.
+   ============================================================ */
+
+import { BOT_LSGD_SHEET } from '@/lib/reports';
+import { GET as docLuoi } from '@/app/api/sheet/route';
+import { dungTin, dungBieuDo, linkAnh } from '@/lib/tinLsgd.mjs';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+/* Giờ VN (UTC+7) */
+function vnNow() {
+  const d = new Date(Date.now() + 7 * 3600 * 1000);
+  return {
+    ngay: `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`,
+    gio: `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`,
+  };
+}
+
+/* Bốn khung. 12h · 18h · 23h bắn số TRONG NGÀY đang chạy; 0h bắn CHỐT
+   NGÀY HÔM TRƯỚC — lúc đó ngày đã xong hẳn, không còn "mới tới HH:MM".
+   Khung 0h phải nằm trong giờ 00 chứ không kéo dài hơn: qua 01h mà bắn
+   thì vừa muộn vừa dễ đụng số ngày mới. */
+const KHUNG = [
+  { key: '00h', a: 0, b: 59, chot: true },
+  { key: '12h', a: 12 * 60, b: 12 * 60 + 59 },
+  { key: '18h', a: 18 * 60, b: 18 * 60 + 59 },
+  { key: '23h30', a: 23 * 60, b: 23 * 60 + 59 },
+];
+
+/* Lùi một ngày theo lịch VN. Tự trừ 1 vào chuỗi dd/mm/yyyy là sai ở mùng
+   1, nên tính bằng mốc thời gian. */
+function ngayHomTruoc(ngay) {
+  const [d, m, y] = ngay.split('/').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d) - 86400000);
+  return `${String(t.getUTCDate()).padStart(2, '0')}/${String(t.getUTCMonth() + 1).padStart(2, '0')}/${t.getUTCFullYear()}`;
+}
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const preview = searchParams.get('preview') === '1';
+  const now = vnNow();
+
+  const secret = process.env.CRON_SECRET;
+  if (secret && !preview) {
+    const auth = request.headers.get('authorization') || '';
+    if (auth !== `Bearer ${secret}` && searchParams.get('key') !== secret) {
+      return Response.json({ error: 'Sai khoá' }, { status: 401 });
+    }
+  }
+
+  const kvU = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+  const kvT = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+  const kv = async (lenh) => {
+    if (!kvU || !kvT) return null;
+    const r = await fetch(kvU, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${kvT}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(lenh),
+      cache: 'no-store',
+    });
+    return (await r.json()).result;
+  };
+  /* Ghi vết từng chuyến gọi để ?trangthai=1 nói được bot đã làm gì: không
+     ai gọi · ngoài khung · đọc nguồn lỗi · Telegram từ chối · đã gửi. */
+  const ghiVet = async (txt) => {
+    try {
+      await kv(['SET', `pkt:lsgd:${now.ngay}:vet:${now.gio.slice(0, 2)}`, `${now.gio} · ${txt}`, 'EX', 172800]);
+    } catch { /* mất dấu vết thì thôi, không được chặn việc gửi */ }
+  };
+
+  if (searchParams.get('trangthai') === '1') {
+    if (!kvU || !kvT) return Response.json({ error: 'Chưa nối KV nên không tra được' }, { status: 500 });
+    const ngayTra = searchParams.get('date') || now.ngay;
+    const da = {};
+    for (const k of KHUNG) {
+      try {
+        da[k.key] = (await kv(['GET', `pkt:lsgd:${ngayTra}:${k.key}`])) ? 'đã bắn' : 'chưa bắn';
+      } catch (e) {
+        da[k.key] = `lỗi đọc KV: ${e.message}`;
+      }
+    }
+    let vet = 'không đọc được';
+    try {
+      const keys = Array.from({ length: 24 }, (_, h) => `pkt:lsgd:${ngayTra}:vet:${String(h).padStart(2, '0')}`);
+      vet = ((await kv(['MGET', ...keys])) || []).filter(Boolean);
+      if (!vet.length) vet = 'chưa có chuyến gọi nào được ghi nhận';
+    } catch (e) {
+      vet = `lỗi đọc KV: ${e.message}`;
+    }
+    return Response.json({ ngay: ngayTra, gio_hien_tai: now.gio, khung: da, dien_bien: vet });
+  }
+
+  /* Khóa khung giờ: giành bằng khóa TẠM 10 phút, chốt cả ngày chỉ sau khi
+     GỬI XONG — server chết giữa chừng thì khóa tạm hết hạn, chuyến ping
+     sau tự bắn lại, không mất khung. */
+  let khoa = null;
+  /* Ngày được báo cáo: mặc định là hôm nay; khung 0h thì là hôm qua.
+     ?chot=1 ép chế độ chốt ngày khi gọi tay. */
+  let ngayBC = now.ngay;
+  let chotNgay = searchParams.get('chot') === '1';
+  if (searchParams.get('auto') === '1') {
+    const phut = Number(now.gio.slice(0, 2)) * 60 + Number(now.gio.slice(3, 5));
+    const slot = KHUNG.find((s) => phut >= s.a && phut <= s.b);
+    if (!slot) {
+      await ghiVet('có gọi nhưng ngoài khung giờ bắn');
+      return Response.json({ sent: false, skip: `ngoài khung giờ bắn (hiện ${now.gio} VN)` });
+    }
+    if (kvU && kvT) {
+      try {
+        const giu = await kv(['SET', `pkt:lsgd:${now.ngay}:${slot.key}`, '1', 'NX', 'EX', 600]);
+        if (giu === null) {
+          await ghiVet(`khung ${slot.key} đã có chuyến khác giữ lượt`);
+          return Response.json({ sent: false, skip: `khung ${slot.key} hôm nay đã gửi rồi (hoặc đang gửi)` });
+        }
+        khoa = `pkt:lsgd:${now.ngay}:${slot.key}`;
+      } catch { /* KV lỗi thì vẫn gửi — thà trùng còn hơn sót */ }
+    } else if (phut - slot.a > 20) {
+      return Response.json({ sent: false, skip: 'chưa nối KV — chỉ gửi lần gọi đầu khung' });
+    }
+    if (slot.chot) chotNgay = true;
+  }
+  if (chotNgay) ngayBC = ngayHomTruoc(now.ngay);
+
+  /* ---------- Đọc nguồn ---------- */
+  const cfg = BOT_LSGD_SHEET;
+  const qs = new URLSearchParams();
+  qs.append('url', cfg.url);
+  qs.append('gid', cfg.gid);
+  qs.append('raw', '1');
+  let grid = [];
+  try {
+    const res = await docLuoi(new Request(`https://bc-pkt.vercel.app/api/sheet?${qs}`));
+    const j = await res.json();
+    if (j.error) throw new Error(j.error);
+    grid = j.grid || [];
+  } catch (e) {
+    await ghiVet(`ĐỌC NGUỒN LỖI: ${e.message}`);
+    return Response.json({ error: `Không đọc được nguồn LSGD: ${e.message}` }, { status: 502 });
+  }
+  if (!grid.length) {
+    await ghiVet('nguồn trả lưới rỗng');
+    return Response.json({ error: 'Nguồn LSGD trả lưới rỗng' }, { status: 502 });
+  }
+
+  /* ---------- Dựng tin ---------- */
+  let text;
+  let kq;
+  try {
+    ({ text, kq } = dungTin(grid, { ngay: ngayBC, gio: now.gio, chotNgay }));
+  } catch (e) {
+    await ghiVet(`DỰNG TIN LỖI: ${e.message}`);
+    return Response.json({ error: `Dựng tin lỗi: ${e.message}` }, { status: 500 });
+  }
+
+  /* Thiếu cột của ngày cần báo thì tin tự nói ra (dungTin có dòng cảnh
+     báo) và KHÔNG vẽ biểu đồ — cột hôm nay rỗng hết thì vẽ ra một ảnh
+     toàn cột 0 cạnh vạch trung bình, nhìn như cả ngày không bán được gì.
+     Hay gặp nhất là khung 0h mùng 1: bảng đã sang tháng mới nên không
+     còn cột ngày cuối tháng trước. */
+  const thieuCotNgay = !kq.co_cot_ngay;
+  const anhCfg = thieuCotNgay ? null : dungBieuDo(kq, { ngay: ngayBC, chotNgay });
+  const anhUrl = anhCfg ? await linkAnh(anhCfg) : null;
+
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID_LSGD || cfg.chat_id;
+  const thread = Number(process.env.TELEGRAM_THREAD_LSGD || cfg.thread_id) || undefined;
+  if (!token || !chatId || preview) {
+    return Response.json({
+      sent: false,
+      reason: preview ? 'preview' : 'Chưa cấu hình TELEGRAM_BOT_TOKEN trên Vercel',
+      chat_id: chatId,
+      thread_id: thread,
+      ngay_bao_cao: ngayBC,
+      chot_ngay: chotNgay,
+      thieu_cot_ngay: thieuCotNgay,
+      message: text,
+      chart_url: anhUrl,
+    });
+  }
+
+  const sendTg = async (method, payload) => {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, message_thread_id: thread, ...payload }),
+    });
+    return res.json();
+  };
+
+  /* Tin này dài hơn 1024 ký tự (danh sách đủ các sàn) nên gần như luôn đi
+     đường chữ trước — ảnh gửi riêng ngay sau. Vẫn giữ nhánh ảnh-kèm-caption
+     cho hôm nào danh sách ngắn. */
+  try {
+    let daGuiAnh = false;
+    if (anhUrl && text.length <= 1000) {
+      const r = await sendTg('sendPhoto', { photo: anhUrl, caption: text, parse_mode: 'HTML' });
+      if (r.ok) {
+        await ghiVet('ĐÃ GỬI (ảnh kèm tin)');
+        if (khoa) await kv(['SET', khoa, '1', 'EX', 86400]).catch(() => {});
+        return Response.json({ sent: true, anh: true });
+      }
+    }
+    const r2 = await sendTg('sendMessage', { text, parse_mode: 'HTML', disable_web_page_preview: true });
+    if (!r2.ok) throw new Error(r2.description || 'Telegram từ chối');
+    if (anhUrl) {
+      const r3 = await sendTg('sendPhoto', {
+        photo: anhUrl,
+        caption: `📊 Doanh thu ${chotNgay ? 'ngày' : 'hôm nay'} ${ngayBC.slice(0, 5)} theo tài khoản, so trung bình ngày`,
+      });
+      daGuiAnh = r3.ok === true;
+    }
+    if (khoa) await kv(['SET', khoa, '1', 'EX', 86400]).catch(() => {});
+    await ghiVet(daGuiAnh ? 'ĐÃ GỬI (tin + ảnh)' : 'ĐÃ GỬI (chỉ tin, ảnh hỏng)');
+    return Response.json({ sent: true, anh: daGuiAnh });
+  } catch (e) {
+    await ghiVet(`GỬI TELEGRAM LỖI: ${e.message}`);
+    return Response.json({ error: `Gửi Telegram lỗi: ${e.message}`, message: text }, { status: 502 });
+  }
+}

@@ -1,0 +1,47 @@
+# Dong ho hen gio cho bot "CPV theo LSGD" (topic t.me/c/3918036673/1016).
+#
+# Cron cua GitHub hay bi tre / bo chuyen luc cao diem, nen goi mo i 15 phut
+# CA NGAY voi ?auto=1 — server tu quyet: chi ban dung khung 0h · 12h · 18h
+# · 23h30 gio VN, moi khung 1 lan (khoa chong trung nam o Upstash KV,
+# tien to pkt:lsgd: rieng khoi bot CPV theo BE).
+#
+# Khung 0h ban CHOT NGAY HOM TRUOC; ba khung con lai ban so trong ngay.
+#
+# Lech 7 phut so voi bot CPV theo BE (3,18,33,48) de hai con khong goi
+# Vercel cung luc.
+name: Bot CPV theo LSGD
+
+on:
+  schedule:
+    - cron: '10,25,40,55 * * * *'
+  workflow_dispatch:
+    inputs:
+      ban_ngay:
+        description: 'Bắn ngay lập tức, bỏ qua khung giờ (true/false)'
+        required: false
+        default: 'true'
+      chot_ngay:
+        description: 'Bắn chốt ngày hôm trước (true/false)'
+        required: false
+        default: 'false'
+
+jobs:
+  ban-lsgd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Goi endpoint bot
+        run: |
+          KEY=""
+          if [ -n "${{ secrets.CRON_SECRET }}" ]; then KEY="&key=${{ secrets.CRON_SECRET }}"; fi
+          URL="https://bc-pkt.vercel.app/api/bot/lsgd?auto=1$KEY"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.ban_ngay }}" = "true" ]; then
+            URL="https://bc-pkt.vercel.app/api/bot/lsgd?tay=1$KEY"
+            if [ "${{ inputs.chot_ngay }}" = "true" ]; then URL="$URL&chot=1"; fi
+          fi
+          for i in 1 2 3; do
+            code=$(curl -sS -o /tmp/resp.json -w '%{http_code}' -m 290 "$URL") && [ "$code" = "200" ] && break
+            echo "Lan $i loi (HTTP $code), thu lai sau 30s..."; cat /tmp/resp.json || true; sleep 30
+          done
+          cat /tmp/resp.json
+          [ "$code" = "200" ]
