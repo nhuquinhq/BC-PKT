@@ -15,6 +15,8 @@ import { parseLsgd } from '../lib/lsgdParse.mjs';
 
 const so = (x, le = 0) => new Intl.NumberFormat('vi-VN', { minimumFractionDigits: le, maximumFractionDigits: le }).format(x);
 const usd = (x) => `$${so(x, 2)}`;
+/* Danh sách dài thì bỏ xu cho dễ đọc — sai số làm tròn không ảnh hưởng xếp hạng. */
+const usd0 = (x) => `$${so(x, 0)}`;
 /* Tiền VND rút gọn như bot cũ: tỷ / tr cho dễ đọc trên điện thoại. */
 const vnd = (x) => {
   const a = Math.abs(x);
@@ -104,20 +106,42 @@ export function dungTin(grid, { ngay, gio }) {
   );
   L.push(`ERROR: ${so(k.don.error?.total || 0)} đơn · ${usd(k.tien.error.usd?.total || 0)}`);
 
-  /* ----- Top tài khoản hôm nay ----- */
-  if (k.co_cot_ngay && k.san_tien.length) {
-    const donTheoSan = new Map(k.san_don.map((s) => [s.san, s.ngay]));
-    const top = k.san_tien
-      .filter((s) => (s.ngay || 0) > 0)
-      .sort((a, b) => (b.ngay || 0) - (a.ngay || 0))
-      .slice(0, 5);
-    if (top.length) {
-      L.push('');
-      L.push(`🏆 <b>Top ${top.length} tài khoản hôm nay</b> (REV, USD):`);
-      top.forEach((s, i) => {
-        const d = donTheoSan.get(s.san);
-        L.push(`${i + 1}. ${s.san}: ${usd(s.ngay)}${d ? ` · ${so(d)} đơn` : ''}`);
-      });
+  /* ----- Doanh thu TẤT CẢ tài khoản: hôm nay + lũy kế, cùng một dòng ----- */
+  if (k.san_tien.length) {
+    const donNgay = new Map(k.san_don.map((s) => [s.san, s.ngay]));
+    const donThang = new Map(k.san_don.map((s) => [s.san, s.total]));
+    /* Xếp giảm dần theo HÔM NAY; sàn hôm nay chưa có đồng nào thì xuống dưới,
+       xếp theo lũy kế — vẫn hiện để thấy sàn nào đang đứng im. */
+    const ds = [...k.san_tien]
+      .filter((s) => (s.ngay || 0) > 0 || (s.total || 0) > 0)
+      .sort((a, b) => (b.ngay || 0) - (a.ngay || 0) || (b.total || 0) - (a.total || 0));
+    L.push('');
+    L.push(`🏪 <b>Doanh thu theo tài khoản</b> (USD · nhóm REV) — <i>hôm nay · lũy kế tháng</i>:`);
+    const rong = Math.max(...ds.map((s) => s.san.length));
+    ds.forEach((s, i) => {
+      const dn = donNgay.get(s.san);
+      const dt = donThang.get(s.san);
+      L.push(
+        `${String(i + 1).padStart(2)}. <code>${s.san.padEnd(rong)}</code> ` +
+          `${usd0(s.ngay || 0)}${dn ? ` (${so(dn)}đ)` : ''}` +
+          ` · LK ${usd0(s.total || 0)}${dt ? ` (${so(dt)}đ)` : ''}`
+      );
+    });
+    /* CHỐT CHÉO: cộng danh sách sàn phải bằng số REV của nhóm (mục B). Với
+       nguồn đã gộp sẵn thì đây là đẳng thức DUY NHẤT dựng được giữa hai mục
+       khác nhau của file — không có từng đơn thì không kiểm được gì thêm.
+       Lệch thì nói ra, vì lúc đó một trong hai mục đang sai. */
+    const sumNgay = ds.reduce((a, s) => a + (s.ngay || 0), 0);
+    const sumThang = ds.reduce((a, s) => a + (s.total || 0), 0);
+    const revNgay = k.tien.rev.usd?.ngay || 0;
+    const revThang = k.tien.rev.usd?.total || 0;
+    L.push(`<b>Σ ${usd0(sumNgay)} · LK ${usd0(sumThang)}</b> — ${ds.length} tài khoản`);
+    const lech = (a, b) => (b ? Math.abs(a - b) / b : a ? 1 : 0);
+    if (lech(sumNgay, revNgay) > 0.005 || lech(sumThang, revThang) > 0.005) {
+      L.push(
+        `⚠️ <b>Σ sàn không khớp số nhóm REV</b> (nhóm: ${usd0(revNgay)} · LK ${usd0(revThang)}) — ` +
+          'hai mục của file đang lệch nhau.'
+      );
     }
   }
 
