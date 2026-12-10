@@ -10,7 +10,7 @@
    <luoi.json> là phản hồi của /api/sheet?raw=1 (có khoá "grid").
    ============================================================ */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseLsgd } from '../lib/lsgdParse.mjs';
 
 const so = (x, le = 0) => new Intl.NumberFormat('vi-VN', { minimumFractionDigits: le, maximumFractionDigits: le }).format(x);
@@ -150,10 +150,6 @@ export function dungTin(grid, { ngay, gio }) {
      chốt DUY NHẤT có được với nguồn đã gộp sẵn: không có từng đơn thì không
      dựng được đẳng thức nào khác. Lệch thì phải nói ra, đừng bắn im. */
   const kt = k.don.kiem_tra;
-  const ktTien = (() => {
-    const b = k.tien.rev.usd;
-    return b ? null : null;
-  })();
   if (kt) {
     const lech = Math.abs(kt.total || 0) + Math.abs(kt.ngay || 0);
     if (lech > 0) {
@@ -168,6 +164,116 @@ export function dungTin(grid, { ngay, gio }) {
 
   L.push('🔗 bc-pkt.vercel.app/bao-cao/pkt8');
   return { text: L.join('\n'), kq: k };
+}
+
+/* ---------------------------------------------------------------------------
+   Biểu đồ doanh thu theo tài khoản.
+
+   Cột xếp tầng, MỘT trục: tầng dưới là phần từ đầu tháng đến hết hôm qua,
+   tầng trên là hôm nay — cộng lại đúng bằng lũy kế tháng. Không vẽ hai trục
+   (hôm nay một bên, lũy kế một bên): cùng đơn vị USD mà hai thước đo thì
+   mắt đọc ra tỉ lệ sai, hôm nay $3.977 trông bằng lũy kế $36.533.
+
+   Hai màu cùng gam xanh nhạt → đậm vì đây là MỘT đại lượng cắt theo thời
+   gian, không phải hai nhóm khác nhau. #4E9DC9 và #012169 (navy HQ) đều
+   qua ngưỡng tương phản 3:1 trên nền trắng, tách màu cho người mù màu
+   ΔE 36,9 (ngưỡng 8).
+
+   Chỉ vẽ 10 sàn cao nhất rồi gộp phần còn lại vào "Khác": 23 cột trên ảnh
+   gửi điện thoại thì chữ bé tới mức không đọc được, mà danh sách đầy đủ
+   từng đồng đã nằm ngay trong tin.
+--------------------------------------------------------------------------- */
+const TOP_BIEU_DO = 10;
+
+export function dungBieuDo(k, { ngay } = {}) {
+  const ds = [...(k.san_tien || [])]
+    .filter((s) => (s.ngay || 0) > 0 || (s.total || 0) > 0)
+    .sort((a, b) => (b.total || 0) - (a.total || 0));
+  if (!ds.length) return null;
+
+  const dau = ds.slice(0, TOP_BIEU_DO);
+  const con = ds.slice(TOP_BIEU_DO);
+  const truocHomNay = (s) => Math.max(0, Math.round((s.total || 0) - (s.ngay || 0)));
+  const nhan = dau.map((s) => s.san);
+  const truoc = dau.map(truocHomNay);
+  const nay = dau.map((s) => Math.round(s.ngay || 0));
+  if (con.length) {
+    nhan.push(`Khác (${con.length} sàn)`);
+    truoc.push(con.reduce((a, s) => a + truocHomNay(s), 0));
+    nay.push(Math.round(con.reduce((a, s) => a + (s.ngay || 0), 0)));
+  }
+
+  const nhanNgay = String(ngay ?? '').slice(0, 5);
+  /* Cấu hình ở dạng JS (không phải JSON) để nhúng được hàm: nhãn tiền chỉ
+     hiện trên 5 cột cao nhất, đúng lối của bot CPV theo BE. */
+  return `{
+    type: 'bar',
+    data: {
+      labels: ${JSON.stringify(nhan)},
+      datasets: [
+        {
+          label: 'Từ đầu tháng đến hết hôm qua',
+          data: ${JSON.stringify(truoc)},
+          backgroundColor: '#4E9DC9',
+          borderColor: '#ffffff', borderWidth: 2, borderSkipped: false,
+          datalabels: { display: false },
+        },
+        {
+          label: ${JSON.stringify(`Hôm nay ${nhanNgay}`)},
+          data: ${JSON.stringify(nay)},
+          backgroundColor: '#012169',
+          borderColor: '#ffffff', borderWidth: 2, borderSkipped: false,
+          datalabels: {
+            display: (c) => c.dataIndex < 5,
+            anchor: 'end', align: 'top', color: '#333333',
+            font: { weight: 'bold', size: 12 },
+            formatter: (v, c) => {
+              const i = c.dataIndex;
+              const t = c.chart.data.datasets.reduce((a, d) => a + (d.data[i] || 0), 0);
+              return '$' + String(t).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');
+            },
+          },
+        },
+      ],
+    },
+    options: {
+      layout: { padding: { top: 28 } },
+      title: {
+        display: true,
+        text: ${JSON.stringify(`Doanh thu theo tài khoản — lũy kế tháng ${nhanNgay.slice(3)}/2026, phần hôm nay nằm trên`)},
+        fontSize: 16,
+      },
+      legend: { display: true, position: 'bottom' },
+      scales: {
+        xAxes: [{
+          stacked: true,
+          scaleLabel: {
+            display: true,
+            fontSize: 11,
+            labelString: 'USD sau phí sàn & phí rút · nhóm REV · 10 sàn cao nhất, còn lại gộp "Khác"',
+          },
+        }],
+        yAxes: [{ stacked: true, ticks: { beginAtZero: true } }],
+      },
+    },
+  }`;
+}
+
+/* Link ảnh QuickChart: ưu tiên link ngắn, lỗi thì dùng URL dài. Giống bot
+   CPV theo BE để sau này một chỗ sửa là cả hai bot theo. */
+export async function linkAnh(cfg, { w = 900, h = 460 } = {}) {
+  const chart = typeof cfg === 'string' ? cfg : JSON.stringify(cfg);
+  let url = `https://quickchart.io/chart?w=${w}&h=${h}&format=png&bkg=white&c=${encodeURIComponent(chart)}`;
+  try {
+    const qc = await fetch('https://quickchart.io/chart/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chart, width: w, height: h, format: 'png', backgroundColor: 'white' }),
+    });
+    const j = await qc.json();
+    if (j?.success && j.url) url = j.url;
+  } catch {}
+  return url;
 }
 
 /* ---- chạy tay để xem tin mẫu ---- */
@@ -199,4 +305,23 @@ if (process.argv[1] && process.argv[1].endsWith('tin-lsgd.mjs')) {
     `[soi] mục D: ${dTot}/${kq.san_don.length} sàn có số ở cột Total` +
       (dTot ? '' : ' — cột Total của mục D đang để trống, tin bỏ số đơn lũy kế từng sàn')
   );
+
+  /* ANH=<đường dẫn> thì tải luôn ảnh về để xem trước khi bắn. */
+  const duongAnh = process.env.ANH;
+  if (duongAnh) {
+    const cfg = dungBieuDo(kq, { ngay });
+    if (!cfg) {
+      console.error('[soi] không có số sàn nào để vẽ');
+    } else {
+      const url = await linkAnh(cfg);
+      console.error(`[soi] link ảnh: ${url}`);
+      const r = await fetch(url);
+      if (!r.ok) {
+        console.error(`[soi] tải ảnh lỗi: HTTP ${r.status}`);
+        process.exit(1);
+      }
+      writeFileSync(duongAnh, Buffer.from(await r.arrayBuffer()));
+      console.error(`[soi] ảnh: ${duongAnh}`);
+    }
+  }
 }

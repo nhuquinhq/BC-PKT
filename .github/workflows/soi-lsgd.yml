@@ -34,8 +34,18 @@ jobs:
             -o /tmp/g.json -w 'api/sheet HTTP %{http_code} · %{time_total}s · %{size_download} byte\n' | tee -a /tmp/kq.log
 
       - name: Dung tin mau (KHONG gui Telegram)
+        env:
+          ANH: /tmp/lsgd.png
         run: |
           node scripts/tin-lsgd.mjs /tmp/g.json 2>>/tmp/kq.log | tee -a /tmp/kq.log
+
+      - name: Giu lai anh de xem
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bieu-do-lsgd
+          path: /tmp/lsgd.png
+          if-no-files-found: warn
 
       - name: In lai ket qua
         if: always()
