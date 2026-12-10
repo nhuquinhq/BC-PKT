@@ -24,6 +24,10 @@ on:
         description: 'Bắn chốt ngày hôm trước (true/false)'
         required: false
         default: 'false'
+      xem_truoc:
+        description: 'Chỉ DỰNG tin rồi in ra, KHÔNG gửi vào nhóm (true/false)'
+        required: false
+        default: 'false'
 
 jobs:
   ban-lsgd:
@@ -38,6 +42,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.ban_ngay }}" = "true" ]; then
             URL="https://bc-pkt.vercel.app/api/bot/lsgd?tay=1$KEY"
             if [ "${{ inputs.chot_ngay }}" = "true" ]; then URL="$URL&chot=1"; fi
+            if [ "${{ inputs.xem_truoc }}" = "true" ]; then URL="$URL&preview=1"; fi
           fi
           for i in 1 2 3; do
             code=$(curl -sS -o /tmp/resp.json -w '%{http_code}' -m 290 "$URL") && [ "$code" = "200" ] && break
