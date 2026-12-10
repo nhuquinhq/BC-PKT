@@ -167,72 +167,77 @@ export function dungTin(grid, { ngay, gio }) {
 }
 
 /* ---------------------------------------------------------------------------
-   Biểu đồ doanh thu theo tài khoản.
+   Biểu đồ doanh thu theo tài khoản: cột = HÔM NAY, vạch = TRUNG BÌNH NGÀY
+   của chính sàn đó trong tháng. Cột vượt vạch là hôm nay trên đà, hụt vạch
+   là dưới đà.
 
-   Cột xếp tầng, MỘT trục: tầng dưới là phần từ đầu tháng đến hết hôm qua,
-   tầng trên là hôm nay — cộng lại đúng bằng lũy kế tháng. Không vẽ hai trục
-   (hôm nay một bên, lũy kế một bên): cùng đơn vị USD mà hai thước đo thì
-   mắt đọc ra tỉ lệ sai, hôm nay $3.977 trông bằng lũy kế $36.533.
+   Bản đầu vẽ cột xếp tầng hôm nay chồng lên lũy kế: đúng về hình học nhưng
+   một ngày trên mười nên phần hôm nay mỏng dính, nhìn không ra gì — mà hôm
+   nay mới là cái cần xem. Hai đại lượng lệch nhau cả chục lần thì không
+   nhét chung một cột được, cũng KHÔNG vẽ hai trục (cùng đơn vị USD mà hai
+   thước đo thì mắt đọc ra tỉ lệ sai). Đưa lũy kế về trung bình ngày là cùng
+   đơn vị USD/ngày với hôm nay, một trục, so thẳng được. Lũy kế từng đồng đã
+   có đủ trong danh sách chữ ở trên.
 
-   Hai màu cùng gam xanh nhạt → đậm vì đây là MỘT đại lượng cắt theo thời
-   gian, không phải hai nhóm khác nhau. #4E9DC9 và #012169 (navy HQ) đều
-   qua ngưỡng tương phản 3:1 trên nền trắng, tách màu cho người mù màu
-   ΔE 36,9 (ngưỡng 8).
+   Trung bình ngày lấy thẳng cột TB/ngày của file, không tự chia.
 
-   Chỉ vẽ 10 sàn cao nhất rồi gộp phần còn lại vào "Khác": 23 cột trên ảnh
-   gửi điện thoại thì chữ bé tới mức không đọc được, mà danh sách đầy đủ
-   từng đồng đã nằm ngay trong tin.
+   Xếp theo trung bình ngày giảm dần chứ không theo doanh thu hôm nay: sàn
+   to mà hôm nay đứng im thì vẫn phải thấy cột rỗng cạnh vạch cao, xếp theo
+   hôm nay là đẩy đúng những sàn đó xuống cuối, giấu mất tin xấu.
+
+   Chỉ vẽ 10 sàn đầu rồi gộp phần còn lại vào "Khác": 23 cột trên ảnh xem
+   bằng điện thoại thì chữ bé tới mức không đọc được.
 --------------------------------------------------------------------------- */
 const TOP_BIEU_DO = 10;
 
 export function dungBieuDo(k, { ngay } = {}) {
   const ds = [...(k.san_tien || [])]
     .filter((s) => (s.ngay || 0) > 0 || (s.total || 0) > 0)
-    .sort((a, b) => (b.total || 0) - (a.total || 0));
+    .sort((a, b) => (b.tb_ngay || 0) - (a.tb_ngay || 0) || (b.total || 0) - (a.total || 0));
   if (!ds.length) return null;
 
   const dau = ds.slice(0, TOP_BIEU_DO);
   const con = ds.slice(TOP_BIEU_DO);
-  const truocHomNay = (s) => Math.max(0, Math.round((s.total || 0) - (s.ngay || 0)));
   const nhan = dau.map((s) => s.san);
-  const truoc = dau.map(truocHomNay);
   const nay = dau.map((s) => Math.round(s.ngay || 0));
+  const tb = dau.map((s) => Math.round(s.tb_ngay || 0));
   if (con.length) {
     nhan.push(`Khác (${con.length} sàn)`);
-    truoc.push(con.reduce((a, s) => a + truocHomNay(s), 0));
     nay.push(Math.round(con.reduce((a, s) => a + (s.ngay || 0), 0)));
+    tb.push(Math.round(con.reduce((a, s) => a + (s.tb_ngay || 0), 0)));
   }
 
   const nhanNgay = String(ngay ?? '').slice(0, 5);
+  const thang = nhanNgay.slice(3);
   /* Cấu hình ở dạng JS (không phải JSON) để nhúng được hàm: nhãn tiền chỉ
-     hiện trên 5 cột cao nhất, đúng lối của bot CPV theo BE. */
+     hiện trên 5 cột đầu, đúng lối của bot CPV theo BE.
+     Vạch trung bình vẽ bằng điểm hình gạch, borderWidth 0 để KHÔNG nối
+     thành đường — nối các sàn rời nhau lại thành một đường là vẽ ra một
+     xu hướng không có thật. */
   return `{
     type: 'bar',
     data: {
       labels: ${JSON.stringify(nhan)},
       datasets: [
         {
-          label: 'Từ đầu tháng đến hết hôm qua',
-          data: ${JSON.stringify(truoc)},
-          backgroundColor: '#4E9DC9',
-          borderColor: '#ffffff', borderWidth: 2, borderSkipped: false,
-          datalabels: { display: false },
-        },
-        {
-          label: ${JSON.stringify(`Hôm nay ${nhanNgay}`)},
+          label: ${JSON.stringify(`Doanh thu hôm nay ${nhanNgay}`)},
           data: ${JSON.stringify(nay)},
-          backgroundColor: '#012169',
-          borderColor: '#ffffff', borderWidth: 2, borderSkipped: false,
+          backgroundColor: '#189BD8',
           datalabels: {
             display: (c) => c.dataIndex < 5,
             anchor: 'end', align: 'top', color: '#333333',
             font: { weight: 'bold', size: 12 },
-            formatter: (v, c) => {
-              const i = c.dataIndex;
-              const t = c.chart.data.datasets.reduce((a, d) => a + (d.data[i] || 0), 0);
-              return '$' + String(t).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');
-            },
+            formatter: (v) => '$' + String(v).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.'),
           },
+        },
+        {
+          type: 'line',
+          label: ${JSON.stringify(`Trung bình ngày tháng ${thang} của sàn đó`)},
+          data: ${JSON.stringify(tb)},
+          borderWidth: 0, fill: false,
+          pointStyle: 'line', pointRadius: 18,
+          pointBorderColor: '#333333', pointBorderWidth: 3,
+          datalabels: { display: false },
         },
       ],
     },
@@ -240,20 +245,19 @@ export function dungBieuDo(k, { ngay } = {}) {
       layout: { padding: { top: 28 } },
       title: {
         display: true,
-        text: ${JSON.stringify(`Doanh thu theo tài khoản — lũy kế tháng ${nhanNgay.slice(3)}/2026, phần hôm nay nằm trên`)},
+        text: ${JSON.stringify(`Doanh thu hôm nay ${nhanNgay} theo tài khoản, so trung bình ngày tháng ${thang}`)},
         fontSize: 16,
       },
       legend: { display: true, position: 'bottom' },
       scales: {
         xAxes: [{
-          stacked: true,
           scaleLabel: {
             display: true,
             fontSize: 11,
-            labelString: 'USD sau phí sàn & phí rút · nhóm REV · 10 sàn cao nhất, còn lại gộp "Khác"',
+            labelString: 'USD sau phí sàn & phí rút · nhóm REV · 10 sàn có trung bình ngày cao nhất, còn lại gộp "Khác"',
           },
         }],
-        yAxes: [{ stacked: true, ticks: { beginAtZero: true } }],
+        yAxes: [{ ticks: { beginAtZero: true } }],
       },
     },
   }`;
