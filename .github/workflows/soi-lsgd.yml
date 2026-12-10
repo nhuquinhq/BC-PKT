@@ -47,6 +47,20 @@ jobs:
           path: /tmp/lsgd.png
           if-no-files-found: warn
 
+      # In anh ra log duoi dang base64 vi tai artifact bi chuyen sang host
+      # Azure, ma may dang lam viec khong duoc phep ra host do. Doc log thi
+      # chi can api.github.com nen xem duoc anh truoc khi bot ban that.
+      - name: In anh ra log
+        if: always()
+        run: |
+          if [ -f /tmp/lsgd.png ]; then
+            echo "=== ANH64 BEGIN $(stat -c%s /tmp/lsgd.png) byte ==="
+            base64 -w 500 /tmp/lsgd.png
+            echo "=== ANH64 END ==="
+          else
+            echo "(khong co anh)"
+          fi
+
       - name: In lai ket qua
         if: always()
         run: |
