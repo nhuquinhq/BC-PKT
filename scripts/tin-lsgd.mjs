@@ -191,7 +191,12 @@ if (process.argv[1] && process.argv[1].endsWith('tin-lsgd.mjs')) {
   console.log(text.replace(/<\/?[bi]>/g, ''));
   console.error(`\n[soi] mục: ${kq.ten_muc.join(' | ')}`);
   console.error(`[soi] cột ngày: ${kq.ngay_cot} · số ngày: ${kq.so_ngay} · ${kq.san_tien.length} tài khoản ở mục C, ${kq.san_don.length} ở mục D`);
-  /* Số đơn lũy kế từng sàn không in ra tin — soi xem mục D có cột Total không. */
-  console.error(`[soi] mục D 3 dòng đầu: ${JSON.stringify(kq.san_don.slice(0, 3))}`);
-  console.error(`[soi] mục C 3 dòng đầu: ${JSON.stringify(kq.san_tien.slice(0, 3))}`);
+  /* Mục D đang để trống cột Total (10/12/2026) nên số đơn lũy kế từng sàn
+     không có số thật mà lấy. Tin vẫn in khi nào file điền cột đó. Không suy
+     ra từ TB/ngày: file làm tròn TB/ngày về số nguyên, nhân lên là số tự đoán. */
+  const dTot = kq.san_don.filter((s) => s.total > 0).length;
+  console.error(
+    `[soi] mục D: ${dTot}/${kq.san_don.length} sàn có số ở cột Total` +
+      (dTot ? '' : ' — cột Total của mục D đang để trống, tin bỏ số đơn lũy kế từng sàn')
+  );
 }
