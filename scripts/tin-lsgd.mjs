@@ -209,11 +209,17 @@ export function dungBieuDo(k, { ngay } = {}) {
 
   const nhanNgay = String(ngay ?? '').slice(0, 5);
   const thang = nhanNgay.slice(3);
+  const cotCaoNhat = Math.max(...nay, 1);
   /* Cấu hình ở dạng JS (không phải JSON) để nhúng được hàm: nhãn tiền chỉ
      hiện trên 5 cột đầu, đúng lối của bot CPV theo BE.
-     Vạch trung bình vẽ bằng điểm hình gạch, borderWidth 0 để KHÔNG nối
+     Vạch trung bình vẽ bằng điểm hình gạch, showLine:false để KHÔNG nối
      thành đường — nối các sàn rời nhau lại thành một đường là vẽ ra một
-     xu hướng không có thật. */
+     xu hướng không có thật. (borderWidth:0 không tắt được đường, phải
+     showLine.)
+
+     Nhãn tiền nằm TRONG cột khi cột đủ cao, chỉ ra ngoài khi cột thấp:
+     để ngoài hết thì cột nào có hôm nay xấp xỉ trung bình là nhãn đè lên
+     vạch, đọc không ra. */
   return `{
     type: 'bar',
     data: {
@@ -225,7 +231,9 @@ export function dungBieuDo(k, { ngay } = {}) {
           backgroundColor: '#189BD8',
           datalabels: {
             display: (c) => c.dataIndex < 5,
-            anchor: 'end', align: 'top', color: '#333333',
+            anchor: 'end',
+            align: (c) => (c.dataset.data[c.dataIndex] >= ${Math.round(cotCaoNhat * 0.12)} ? 'start' : 'top'),
+            color: (c) => (c.dataset.data[c.dataIndex] >= ${Math.round(cotCaoNhat * 0.12)} ? '#ffffff' : '#333333'),
             font: { weight: 'bold', size: 12 },
             formatter: (v) => '$' + String(v).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.'),
           },
@@ -234,7 +242,8 @@ export function dungBieuDo(k, { ngay } = {}) {
           type: 'line',
           label: ${JSON.stringify(`Trung bình ngày tháng ${thang} của sàn đó`)},
           data: ${JSON.stringify(tb)},
-          borderWidth: 0, fill: false,
+          showLine: false, fill: false,
+          borderColor: '#333333', backgroundColor: '#333333',
           pointStyle: 'line', pointRadius: 18,
           pointBorderColor: '#333333', pointBorderWidth: 3,
           datalabels: { display: false },
@@ -248,7 +257,7 @@ export function dungBieuDo(k, { ngay } = {}) {
         text: ${JSON.stringify(`Doanh thu hôm nay ${nhanNgay} theo tài khoản, so trung bình ngày tháng ${thang}`)},
         fontSize: 16,
       },
-      legend: { display: true, position: 'bottom' },
+      legend: { display: true, position: 'bottom', labels: { usePointStyle: true } },
       scales: {
         xAxes: [{
           scaleLabel: {
