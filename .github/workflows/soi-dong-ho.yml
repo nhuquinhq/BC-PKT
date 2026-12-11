@@ -19,6 +19,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Do xem moi con mat bao lau khi lam het phan nang (doc nguon, dung
+      # tin, ve bieu do) nhung KHONG gui — de biet goi kem hai con co lam
+      # dut chuyen cua dong ho khong.
+      - name: Do thoi gian dung tin (khong gui)
+        run: |
+          KEY=""
+          if [ -n "${{ secrets.CRON_SECRET }}" ]; then KEY="&key=${{ secrets.CRON_SECRET }}"; fi
+          for b in cpv lsgd; do
+            curl -sS -m 290 -o /tmp/p.json -w "bot $b dung tin: %{time_total}s (HTTP %{http_code})\n" \
+              "$GOC/api/bot/$b?preview=1$KEY" || true
+          done
+
       - name: Tra trang thai hai bot
         run: |
           KEY=""
