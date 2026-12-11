@@ -1,0 +1,30 @@
+# Tra xem HOM NAY co dong ho nao goi toi bot khong, va khung nao da ban.
+#
+# Route bot CPV ghi vet moi chuyen goi theo gio (pkt:bot:...:ping:HH) nen
+# ?trangthai=1 noi duoc: gio nao co ai goi, khung nao da ban, dien bien
+# tung chuyen. Dung de biet dong ho Apps Script ben tai khoan PKT con
+# song khong — lich GitHub thi bo gan het chuyen, khong tin duoc.
+#
+# Khong gui gi ra Telegram.
+name: Soi dong ho bot
+
+on:
+  workflow_dispatch: {}
+
+env:
+  GOC: "https://bc-pkt.vercel.app"
+
+jobs:
+  soi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Tra trang thai hai bot
+        run: |
+          KEY=""
+          if [ -n "${{ secrets.CRON_SECRET }}" ]; then KEY="&key=${{ secrets.CRON_SECRET }}"; fi
+          for b in cpv lsgd; do
+            echo "=== bot $b ==="
+            curl -sS -m 60 "$GOC/api/bot/$b?trangthai=1$KEY" | python3 -I -m json.tool || true
+            echo
+          done
