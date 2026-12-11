@@ -27,6 +27,7 @@
 
 import { getReport, BOT_CPV_SHEET } from '@/lib/reports';
 import { GET as docSoLieu } from '@/app/api/cpv/route';
+import { GET as banLsgd } from '@/app/api/bot/lsgd/route';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -67,6 +68,7 @@ export async function GET(request) {
      gửi trùng đặt ở Upstash KV (cùng store với phân quyền). */
   const nowVN = vnNow();
   let autoKv = null; /* khóa khung giờ đã giành — chốt cả ngày sau khi gửi xong */
+  let kqLsgd = null; /* kết quả chuyến kéo bot LSGD, trả kèm cho dễ soi */
 
   /* Ghi VẾT kết quả của chuyến gọi này theo giờ, để ?trangthai=1 nói được
      bot đã làm gì: không đồng hồ nào gọi · gọi nhưng ngoài khung · đọc số
@@ -141,6 +143,33 @@ export async function GET(request) {
     return Response.json({ ngay: ngayTra, gio_hien_tai: nowVN.gio, khung: da, dong_ho_goi: ping, dien_bien: vet });
   }
   if (searchParams.get('auto') === '1') {
+    /* KÉO LUÔN BOT LSGD. Đồng hồ ngoài repo (gọi đều mỗi giờ, phút 52)
+       chỉ biết địa chỉ bot này; bot LSGD đặt lịch GitHub riêng thì hụt
+       vì GitHub bỏ gần hết chuyến — đo 7 ngày đầu tháng 12: đặt 672
+       chuyến, thực nhận 18, nên đêm 10/12 khung 0h không nổ. Gọi kèm ở
+       đây thì bot mới dùng đúng những đồng hồ bot cũ đang dùng, không
+       phải cài thêm gì.
+
+       Gọi TRƯỚC phần việc của bot này, và trước cả chỗ xét khung giờ:
+       hai bot có khung khác nhau (LSGD còn khung 0h), bot này ngoài
+       khung không có nghĩa bot kia cũng ngoài khung.
+
+       Bọc try/catch và KHÔNG để nó làm hỏng chuyến của bot này — bot
+       LSGD tự có khung giờ và khoá chống trùng riêng nên gọi dày vô
+       hại. Chỉ chạy ở nhánh auto, tức nhánh của đồng hồ; bắn tay con
+       nào vẫn chỉ ra con đó. */
+    try {
+      const q = new URLSearchParams({ auto: '1' });
+      const k = searchParams.get('key');
+      if (k) q.set('key', k);
+      const r = await banLsgd(
+        new Request(`${new URL(request.url).origin}/api/bot/lsgd?${q}`, { headers: request.headers })
+      );
+      kqLsgd = await r.json();
+    } catch (e) {
+      kqLsgd = { error: `kéo bot LSGD lỗi: ${e.message}` };
+    }
+
     const phutVN = Number(nowVN.gio.slice(0, 2)) * 60 + Number(nowVN.gio.slice(3, 5));
     /* Đánh dấu ĐỒNG HỒ CÓ GỌI trong giờ này */
     if (kvU && kvT) {
@@ -165,7 +194,7 @@ export async function GET(request) {
     const slot = SLOTS.find((s) => phutVN >= s.a && phutVN <= s.b);
     if (!slot) {
       await ghiVet('có gọi nhưng ngoài khung giờ bắn');
-      return Response.json({ sent: false, skip: `ngoài khung giờ bắn (hiện ${nowVN.gio} VN)` });
+      return Response.json({ sent: false, skip: `ngoài khung giờ bắn (hiện ${nowVN.gio} VN)`, lsgd: kqLsgd });
     }
     const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
     const kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -185,13 +214,13 @@ export async function GET(request) {
         const j = await r.json();
         if (j.result === null) {
           await ghiVet(`khung ${slot.key} đã có chuyến khác giữ lượt`);
-          return Response.json({ sent: false, skip: `khung ${slot.key} hôm nay đã gửi rồi (hoặc đang gửi)` });
+          return Response.json({ sent: false, skip: `khung ${slot.key} hôm nay đã gửi rồi (hoặc đang gửi)`, lsgd: kqLsgd });
         }
         autoKv = { url: kvUrl, token: kvToken, key: `pkt:bot:${nowVN.ngay}:${slot.key}` };
       } catch { /* KV lỗi thì vẫn gửi — thà trùng còn hơn sót */ }
     } else if (phutVN - slot.a > 20) {
       /* chưa nối KV: chỉ cho lần gọi đầu cửa sổ đi qua để không gửi trùng */
-      return Response.json({ sent: false, skip: 'chưa nối KV — chỉ gửi lần gọi đầu khung' });
+      return Response.json({ sent: false, skip: 'chưa nối KV — chỉ gửi lần gọi đầu khung', lsgd: kqLsgd });
     }
   }
 
@@ -708,7 +737,7 @@ export async function GET(request) {
       }).catch(() => {});
     }
     await ghiVet('ĐÃ GỬI 2 tin');
-    return Response.json({ sent: true, tin1, tin2 });
+    return Response.json({ sent: true, tin1, tin2, lsgd: kqLsgd });
   } catch (e) {
     await ghiVet(`GỬI TELEGRAM LỖI: ${e.message}`);
     return Response.json({ error: `Gửi Telegram lỗi: ${e.message}`, message: text1 }, { status: 502 });
