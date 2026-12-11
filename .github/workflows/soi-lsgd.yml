@@ -36,6 +36,21 @@ jobs:
       - name: Thu bo doc (luoi tu dung, khong goi mang)
         run: node scripts/thu-lsgd.mjs 2>&1 | tee -a /tmp/kq.log
 
+      # File dang doi ten nhom DISPUTE -> CANCEL. In ra moi o co chu do,
+      # kem dong/cot, de biet file THAT SU dang ghi gi va o dau.
+      - name: Soi ten nhom trong file
+        run: |
+          node -e '
+            const g = JSON.parse(require("fs").readFileSync("/tmp/g.json","utf8")).grid || [];
+            const hit = [];
+            g.forEach((r, i) => (r || []).forEach((c, j) => {
+              const s = String(c ?? "").trim();
+              if (/dispute|cancel|hu[yỷ]|h.y don/i.test(s)) hit.push(`dong ${i} cot ${j}: ${s}`);
+            }));
+            console.log(hit.slice(0, 50).join("\n") || "(khong thay chu nao)");
+            console.log("tong so o khop:", hit.length);
+          ' 2>&1 | tee -a /tmp/kq.log
+
       - name: Dung tin mau (KHONG gui Telegram)
         env:
           ANH: /tmp/lsgd.png
