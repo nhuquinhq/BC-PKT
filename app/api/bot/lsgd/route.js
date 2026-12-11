@@ -3,9 +3,16 @@
 
    Bốn khung giờ VN: 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy, còn
    0h bắn CHỐT NGÀY HÔM TRƯỚC (ngày đã xong hẳn nên bỏ dòng "mới tới").
-   Mỗi khung một lần, cửa sổ rộng nguyên giờ, khóa chống bắn trùng đặt ở
-   Upstash KV. Đồng hồ là GitHub Actions gọi ?auto=1 mỗi 15 phút
-   (.github/workflows/bot-lsgd.yml) — server tự chọn thời điểm.
+   Ba khung đầu trùng khung bot CPV theo BE nên hai con bắn cùng lúc;
+   riêng 0h chỉ con này bắn. Mỗi khung một lần, cửa sổ rộng nguyên giờ,
+   khóa chống bắn trùng đặt ở Upstash KV.
+
+   ĐỒNG HỒ: app/api/bot/cpv gọi kèm route này ở nhánh ?auto=1, tức con
+   này dùng chung mọi đồng hồ đang gọi bot cũ (đo ngày 11/12: có đồng hồ
+   ngoài repo gọi đều mỗi giờ phút 52, cộng Vercel Cron 12:00 và 23:30).
+   Lịch GitHub trong .github/workflows/bot-lsgd.yml chỉ còn là lớp đỡ:
+   GitHub bỏ gần hết chuyến — 7 ngày đầu tháng 12 đặt 672 chuyến, thực
+   nhận 18, nên đêm 10/12 khung 0h không nổ. ĐỪNG tin một mình nó.
 
    KHÓA KV ĐỂ RIÊNG (pkt:lsgd:...) chứ không dùng chung với bot CPV theo
    BE: dùng chung thì con nào bắn trước là con kia bị coi như đã bắn và

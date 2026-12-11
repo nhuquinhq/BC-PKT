@@ -1,14 +1,19 @@
-# Dong ho hen gio cho bot "CPV theo LSGD" (topic t.me/c/3918036673/1016).
+# LOP DO cho bot "CPV theo LSGD" (topic t.me/c/3918036673/1016).
 #
-# Cron cua GitHub hay bi tre / bo chuyen luc cao diem, nen goi mo i 15 phut
-# CA NGAY voi ?auto=1 — server tu quyet: chi ban dung khung 0h · 12h · 18h
-# · 23h30 gio VN, moi khung 1 lan (khoa chong trung nam o Upstash KV,
-# tien to pkt:lsgd: rieng khoi bot CPV theo BE).
+# DONG HO CHINH KHONG PHAI O DAY: app/api/bot/cpv goi kem route lsgd o
+# nhanh ?auto=1, nen bot nay dung chung moi dong ho dang goi bot cu (do
+# ngay 11/12: co dong ho ngoai repo goi deu moi gio phut 52, cong Vercel
+# Cron 12:00 va 23:30 gio VN).
 #
-# Khung 0h ban CHOT NGAY HOM TRUOC; ba khung con lai ban so trong ngay.
+# Giu lich nay lam lop do thoi. Cron cua GitHub bo gan het chuyen: 7 ngay
+# dau thang 12 dat 672 chuyen, thuc nhan 18 — dem 10/12 khung 0h khong no.
+# Dung tin mot minh no.
 #
-# Lech 7 phut so voi bot CPV theo BE (3,18,33,48) de hai con khong goi
-# Vercel cung luc.
+# Server tu quyet: chi ban dung khung 0h · 12h · 18h · 23h30 gio VN, moi
+# khung 1 lan (khoa chong trung o Upstash KV, tien to pkt:lsgd: rieng khoi
+# bot CPV theo BE). Khung 0h ban CHOT NGAY HOM TRUOC.
+#
+# Lech 7 phut so voi bot CPV theo BE (3,18,33,48) de khong goi cung luc.
 name: Bot CPV theo LSGD
 
 on:
