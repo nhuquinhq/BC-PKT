@@ -2,7 +2,9 @@
    BOT bắn "CPV theo LSGD" vào TOPIC Telegram t.me/c/3918036673/1016.
 
    Bốn khung giờ VN: 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy, còn
-   0h bắn CHỐT NGÀY HÔM TRƯỚC (ngày đã xong hẳn nên bỏ dòng "mới tới").
+   khung CHỐT NGÀY HÔM TRƯỚC mở từ 00:15 (ngày đã xong hẳn nên bỏ dòng
+   "mới tới"). Không phải 00:00: nguồn bơm số mỗi giờ một lần vào đầu
+   giờ, bắn sớm hơn là đọc nhằm bản của lượt 23h.
    Ba khung đầu trùng khung bot CPV theo BE nên hai con bắn cùng lúc;
    riêng 0h chỉ con này bắn. Mỗi khung một lần, cửa sổ rộng nguyên giờ,
    khóa chống bắn trùng đặt ở Upstash KV.
@@ -54,7 +56,11 @@ function vnNow() {
    Khung 0h phải nằm trong giờ 00 chứ không kéo dài hơn: qua 01h mà bắn
    thì vừa muộn vừa dễ đụng số ngày mới. */
 const KHUNG = [
-  { key: '00h', a: 0, b: 59, chot: true },
+  /* Mở cửa sổ từ 00:15 chứ không phải 00:00. Đo ngày 14/12: nguồn bơm số
+     MỖI GIỜ MỘT LẦN vào đầu giờ (đứng yên 09:30–09:58, đổi lúc 10:02, lại
+     đứng yên tới 10:28). Bắn trước 00:15 là đọc nhằm bản của lượt 23h,
+     hụt nguyên tiếng cuối ngày. */
+  { key: '00h', a: 15, b: 59, chot: true },
   { key: '12h', a: 12 * 60, b: 12 * 60 + 59 },
   { key: '18h', a: 18 * 60, b: 18 * 60 + 59 },
   { key: '23h30', a: 23 * 60, b: 23 * 60 + 59 },
