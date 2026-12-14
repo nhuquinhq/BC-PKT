@@ -9,7 +9,12 @@
 name: Soi dong ho bot
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      ngay:
+        description: 'Tra ngay nao (dd/mm/yyyy), bo trong la hom nay'
+        required: false
+        default: ''
 
 env:
   GOC: "https://bc-pkt.vercel.app"
@@ -35,8 +40,10 @@ jobs:
         run: |
           KEY=""
           if [ -n "${{ secrets.CRON_SECRET }}" ]; then KEY="&key=${{ secrets.CRON_SECRET }}"; fi
+          NGAY=""
+          if [ -n "${{ inputs.ngay }}" ]; then NGAY="&date=${{ inputs.ngay }}"; fi
           for b in cpv lsgd; do
             echo "=== bot $b ==="
-            curl -sS -m 60 "$GOC/api/bot/$b?trangthai=1$KEY" | python3 -I -m json.tool || true
+            curl -sS -m 60 "$GOC/api/bot/$b?trangthai=1$KEY$NGAY" | python3 -I -m json.tool || true
             echo
           done
