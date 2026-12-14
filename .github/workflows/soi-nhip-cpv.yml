@@ -1,0 +1,58 @@
+# Do NHIP CAP NHAT cua nguon LSGD (so tu he CPV bom sang).
+#
+# Chi Quinh nghi tin "chot ngay" ban luc 0h dang chot tren so chua du cua
+# ngay hom truoc. Phai do chu khong doan: lay luoi nhieu lan, in ra so don
+# va tien cua HOM NAY va VAI NGAY DA QUA. Ngay da qua ma so con doi tuc la
+# nguon van dien nguoc ve qua khu — luc do 0h la qua som.
+#
+# Doc QUA VERCEL vi bot doc qua day.
+name: Soi nhip cap nhat CPV
+
+on:
+  workflow_dispatch:
+    inputs:
+      so_lan:
+        description: 'So lan lay (mac dinh 15)'
+        required: false
+        default: '15'
+      cach_giay:
+        description: 'Cach nhau bao nhieu giay (mac dinh 180)'
+        required: false
+        default: '180'
+      so_ngay_lui:
+        description: 'Soi nguoc may ngay (mac dinh 3)'
+        required: false
+        default: '3'
+
+env:
+  PUB: "2PACX-1vQixCYaeu1pDTbtSq9ViB1eJRRG5Kaw1cPILnBZ7y8m13LrTZsxikP8HFDBQgl0cT5cXQOaqh1d70CD"
+  GID: "564238438"
+  GOC: "https://bc-pkt.vercel.app"
+
+jobs:
+  soi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Lay luoi nhieu lan roi so van tay
+        run: |
+          N="${{ inputs.so_lan }}"; N="${N:-15}"
+          G="${{ inputs.cach_giay }}"; G="${G:-180}"
+          L="${{ inputs.so_ngay_lui }}"; L="${L:-3}"
+          echo "lay $N lan, cach nhau ${G}s, soi nguoc $L ngay"
+          echo "dinh dang: GIO | dd/mm: <don REV>d/<tong don>tong/\$<tien REV> | ..."
+          for i in $(seq 1 "$N"); do
+            # moi=1 de Vercel doc lai Google chu khong tra ban nho
+            curl -sS -m 120 -G "$GOC/api/sheet" \
+              --data-urlencode "url=https://docs.google.com/spreadsheets/d/e/$PUB/pubhtml?gid=$GID&single=true" \
+              --data-urlencode "gid=$GID" --data-urlencode 'raw=1' --data-urlencode 'moi=1' \
+              -o /tmp/g.json || { echo "lan $i: keo luoi loi"; sleep "$G"; continue; }
+            if [ "$i" = "1" ]; then export IN_DAU=1; else unset IN_DAU; fi
+            node scripts/soi-nhip.mjs /tmp/g.json "$L" || echo "lan $i: doc loi"
+            [ "$i" = "$N" ] || sleep "$G"
+          done
