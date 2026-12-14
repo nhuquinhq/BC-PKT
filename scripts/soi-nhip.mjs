@@ -39,6 +39,12 @@ if (process.env.IN_DAU === '1') {
   }
 }
 
+/* IN_TRANGTHAI=1: in chi tiết TRẠNG THÁI CON của từng ngày (mục E). Đây
+   là cách biết một ngày đã qua còn bao nhiêu đơn CHƯA chốt trạng thái —
+   đơn còn đang chạy thì con số của ngày đó còn đổi, nên "chốt ngày" chưa
+   phải số cuối. Rẻ hơn hẳn việc ngồi canh suốt đêm. */
+const inTrangThai = process.env.IN_TRANGTHAI === '1';
+
 const hom = (lui) => {
   const d = new Date(gioVn.getTime() - lui * 86400000);
   return `${hai(d.getUTCDate())}/${hai(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
@@ -62,6 +68,35 @@ for (let lui = 0; lui <= soNgayLui; lui++) {
   const tien = k.tien.rev.usd?.ngay || 0;
   const tong = k.don.tong?.ngay || 0;
   phan.push(`${ngay.slice(0, 5)}: ${don}đ/${tong}tổng/$${tien.toFixed(2)}`);
+}
+
+if (inTrangThai) {
+  const head = timTieuDe(grid);
+  const cols = (grid[head] || []).map((c) => String(c ?? '').trim());
+  const iNgay = (ngay) => cols.findIndex((c) => {
+    const m = c.match(/^(\d{1,2})\/(\d{1,2})$/);
+    return m ? `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}` === ngay.slice(0, 5) : false;
+  });
+  /* Mục E: cột 0 = tên mục, cột 1 = nhóm mẹ, cột 2 = trạng thái con. */
+  let trongE = false;
+  const dong = [];
+  for (let r = head + 1; r < grid.length; r++) {
+    const o0 = String(grid[r]?.[0] ?? '').trim();
+    if (o0) { trongE = /^e\./i.test(o0); continue; }
+    if (!trongE) continue;
+    const nhom = String(grid[r]?.[1] ?? '').trim();
+    const tt = String(grid[r]?.[2] ?? '').trim();
+    if (!tt) continue;
+    dong.push({ r, nhom, tt });
+  }
+  const cot = [];
+  for (let lui = 0; lui <= soNgayLui; lui++) cot.push({ ngay: hom(lui).slice(0, 5), i: iNgay(hom(lui)) });
+  console.log(`[trạng thái con] ${dong.length} dòng ở mục E · cột: ${cot.map((c) => c.ngay).join(' ')}`);
+  for (const d of dong) {
+    const v = cot.map((c) => (c.i >= 0 ? String(grid[d.r]?.[c.i] ?? '').trim() || '0' : '-'));
+    if (v.every((x) => x === '0' || x === '-')) continue;
+    console.log(`[trạng thái con] ${d.nhom.padEnd(8)} ${d.tt.padEnd(24)} ${v.map((x) => x.padStart(7)).join(' ')}`);
+  }
 }
 
 /* Tổng cả tháng cũng in: ngày đã qua đứng yên mà tổng tháng nhảy thì số

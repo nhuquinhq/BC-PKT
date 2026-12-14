@@ -23,6 +23,10 @@ on:
         description: 'Soi nguoc may ngay (mac dinh 3)'
         required: false
         default: '3'
+      trang_thai:
+        description: 'In chi tiet trang thai con tung ngay (true/false)'
+        required: false
+        default: 'false'
 
 env:
   PUB: "2PACX-1vQixCYaeu1pDTbtSq9ViB1eJRRG5Kaw1cPILnBZ7y8m13LrTZsxikP8HFDBQgl0cT5cXQOaqh1d70CD"
@@ -53,6 +57,7 @@ jobs:
               --data-urlencode "gid=$GID" --data-urlencode 'raw=1' --data-urlencode 'moi=1' \
               -o /tmp/g.json || { echo "lan $i: keo luoi loi"; sleep "$G"; continue; }
             if [ "$i" = "1" ]; then export IN_DAU=1; else unset IN_DAU; fi
+            if [ "$i" = "1" ] && [ "${{ inputs.trang_thai }}" = "true" ]; then export IN_TRANGTHAI=1; else unset IN_TRANGTHAI; fi
             node scripts/soi-nhip.mjs /tmp/g.json "$L" || echo "lan $i: doc loi"
             [ "$i" = "$N" ] || sleep "$G"
           done
