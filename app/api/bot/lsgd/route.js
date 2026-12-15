@@ -160,8 +160,39 @@ export async function GET(request) {
   }
   if (chotNgay) ngayBC = ngayHomTruoc(now.ngay);
 
-  /* ---------- Đọc nguồn ---------- */
   const cfg = BOT_LSGD_SHEET;
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID_LSGD || cfg.chat_id;
+  const thread = Number(process.env.TELEGRAM_THREAD_LSGD || cfg.thread_id) || undefined;
+
+  const sendTg = async (method, payload) => {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, message_thread_id: thread, ...payload }),
+    });
+    return res.json();
+  };
+  const thoat = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  /* Hỏng thì BÁO VÀO NHÓM chứ không im lặng trả lỗi cho máy đọc. Im lặng
+     là lỗi đã trả giá ở job chụp: hỏng ba tuần không ai thấy. Báo xong thì
+     chốt khoá cả ngày để khỏi mỗi chuyến đồng hồ lại kêu một lần. */
+  const baoHong = async (viec, chiTiet) => {
+    if (!token || !chatId || preview) return false;
+    const t =
+      `⚠️ <b>Bot CPV theo LSGD: ${thoat(viec)}</b>\n` +
+      `<code>${thoat(chiTiet).slice(0, 600)}</code>\n\n` +
+      '<i>Đây là báo hỏng, không phải báo cáo — chưa có số nào được bắn.</i>';
+    let ok = false;
+    try {
+      ok = (await sendTg('sendMessage', { text: t, parse_mode: 'HTML', disable_web_page_preview: true })).ok === true;
+    } catch { /* Telegram cũng hỏng thì chịu */ }
+    if (ok && khoa) await kv(['SET', khoa, '1', 'EX', 86400]).catch(() => {});
+    return ok;
+  };
+
+  /* ---------- Đọc nguồn ---------- */
   const qs = new URLSearchParams();
   qs.append('url', cfg.url);
   qs.append('gid', cfg.gid);
@@ -174,11 +205,13 @@ export async function GET(request) {
     grid = j.grid || [];
   } catch (e) {
     await ghiVet(`ĐỌC NGUỒN LỖI: ${e.message}`);
-    return Response.json({ error: `Không đọc được nguồn LSGD: ${e.message}` }, { status: 502 });
+    const daBao = await baoHong('không đọc được nguồn', e.message);
+    return Response.json({ error: `Không đọc được nguồn LSGD: ${e.message}`, da_bao_nhom: daBao }, { status: 502 });
   }
   if (!grid.length) {
     await ghiVet('nguồn trả lưới rỗng');
-    return Response.json({ error: 'Nguồn LSGD trả lưới rỗng' }, { status: 502 });
+    const daBao = await baoHong('nguồn trả lưới rỗng', 'Google trả về 0 dòng.');
+    return Response.json({ error: 'Nguồn LSGD trả lưới rỗng', da_bao_nhom: daBao }, { status: 502 });
   }
 
   /* ---------- Dựng tin ---------- */
@@ -187,8 +220,12 @@ export async function GET(request) {
   try {
     ({ text, kq } = dungTin(grid, { ngay: ngayBC, gio: now.gio, chotNgay }));
   } catch (e) {
+    /* Hay gặp nhất: file đổi tên mục hoặc bỏ mục. Lỗi ném ra có kèm tên
+       mục đang thiếu và danh sách mục hiện có, nên gửi NGUYÊN VĂN vào
+       nhóm là người đọc biết phải mở file sửa chỗ nào. */
     await ghiVet(`DỰNG TIN LỖI: ${e.message}`);
-    return Response.json({ error: `Dựng tin lỗi: ${e.message}` }, { status: 500 });
+    const daBao = await baoHong('không dựng được tin', e.message);
+    return Response.json({ error: `Dựng tin lỗi: ${e.message}`, da_bao_nhom: daBao }, { status: 500 });
   }
 
   /* Thiếu cột của ngày cần báo thì tin tự nói ra (dungTin có dòng cảnh
@@ -200,9 +237,6 @@ export async function GET(request) {
   const anhCfg = thieuCotNgay ? null : dungBieuDo(kq, { ngay: ngayBC, chotNgay });
   const anhUrl = anhCfg ? await linkAnh(anhCfg) : null;
 
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID_LSGD || cfg.chat_id;
-  const thread = Number(process.env.TELEGRAM_THREAD_LSGD || cfg.thread_id) || undefined;
   if (!token || !chatId || preview) {
     return Response.json({
       sent: false,
@@ -216,15 +250,6 @@ export async function GET(request) {
       chart_url: anhUrl,
     });
   }
-
-  const sendTg = async (method, payload) => {
-    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, message_thread_id: thread, ...payload }),
-    });
-    return res.json();
-  };
 
   /* Tin này dài hơn 1024 ký tự (danh sách đủ các sàn) nên gần như luôn đi
      đường chữ trước — ảnh gửi riêng ngay sau. Vẫn giữ nhánh ảnh-kèm-caption
