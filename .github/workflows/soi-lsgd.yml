@@ -50,6 +50,13 @@ jobs:
             --data-urlencode "gid=$GID" --data-urlencode 'raw=1' \
             -o /tmp/g.json -w 'api/sheet HTTP %{http_code} · %{time_total}s · %{size_download} byte\n' | tee -a /tmp/kq.log
 
+      - name: Keo them tab SPDV & Game
+        run: |
+          curl -sS -m 290 -G "$GOC/api/sheet" \
+            --data-urlencode "url=https://docs.google.com/spreadsheets/d/e/$PUB/pubhtml?gid=777005&single=true" \
+            --data-urlencode "gid=777005" --data-urlencode 'raw=1' \
+            -o /tmp/spdv.json -w 'tab SPDV HTTP %{http_code} · %{time_total}s · %{size_download} byte\n' | tee -a /tmp/kq.log
+
       - name: Thu bo doc (luoi tu dung, khong goi mang)
         run: node scripts/thu-lsgd.mjs 2>&1 | tee -a /tmp/kq.log
 
@@ -91,6 +98,7 @@ jobs:
       - name: Dung tin mau (KHONG gui Telegram)
         env:
           ANH: /tmp/lsgd.png
+          LUOI_SPDV: /tmp/spdv.json
         run: |
           node scripts/tin-lsgd.mjs /tmp/g.json 2>>/tmp/kq.log | tee -a /tmp/kq.log
 

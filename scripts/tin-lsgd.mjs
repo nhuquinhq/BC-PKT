@@ -27,7 +27,15 @@ const ngay =
   ngayCL ||
   `${String(gioVn.getUTCDate()).padStart(2, '0')}/${String(gioVn.getUTCMonth() + 1).padStart(2, '0')}/${gioVn.getUTCFullYear()}`;
 const gio = gioCL || `${String(gioVn.getUTCHours()).padStart(2, '0')}:${String(gioVn.getUTCMinutes()).padStart(2, '0')}`;
-const { text, kq } = dungTin(j.grid || [], { ngay, gio });
+/* Tham số thứ 4 (hoặc biến LUOI_SPDV) là lưới tab SPDV & Game. */
+const duongSpdv = process.env.LUOI_SPDV || process.argv[5];
+let gridSpdv = null;
+if (duongSpdv) {
+  const js = JSON.parse(readFileSync(duongSpdv, 'utf8'));
+  if (js.error) console.error('Lưới SPDV có lỗi:', js.error);
+  else gridSpdv = js.grid || null;
+}
+const { text, kq } = dungTin(j.grid || [], { ngay, gio, gridSpdv });
 console.log(text.replace(/<\/?[bi]>/g, ''));
 console.error(`\n[soi] mục: ${kq.ten_muc.join(' | ')}`);
 console.error(`[soi] cột ngày: ${kq.ngay_cot} · số ngày: ${kq.so_ngay} · ${kq.san_tien.length} tài khoản ở mục C, ${kq.san_don.length} ở mục D`);

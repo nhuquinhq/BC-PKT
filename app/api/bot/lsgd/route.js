@@ -214,11 +214,26 @@ export async function GET(request) {
     return Response.json({ error: 'Nguồn LSGD trả lưới rỗng', da_bao_nhom: daBao }, { status: 502 });
   }
 
+  /* Tab SPDV & Game. Hỏng tab này thì BỎ hai khối đó chứ không bỏ cả tin:
+     doanh thu mới là phần chính, và tin vẫn nói ra là không đọc được. */
+  let gridSpdv = null;
+  if (cfg.url_spdv) {
+    try {
+      const q2 = new URLSearchParams();
+      q2.append('url', cfg.url_spdv);
+      q2.append('gid', cfg.gid_spdv || '0');
+      q2.append('raw', '1');
+      const r2 = await docLuoi(new Request(`https://bc-pkt.vercel.app/api/sheet?${q2}`));
+      const j2 = await r2.json();
+      if (!j2.error) gridSpdv = j2.grid || null;
+    } catch { /* tin vẫn chạy, khối SPDV tự vắng */ }
+  }
+
   /* ---------- Dựng tin ---------- */
   let text;
   let kq;
   try {
-    ({ text, kq } = dungTin(grid, { ngay: ngayBC, gio: now.gio, chotNgay }));
+    ({ text, kq } = dungTin(grid, { ngay: ngayBC, gio: now.gio, chotNgay, gridSpdv }));
   } catch (e) {
     /* Hay gặp nhất: file đổi tên mục hoặc bỏ mục. Lỗi ném ra có kèm tên
        mục đang thiếu và danh sách mục hiện có, nên gửi NGUYÊN VĂN vào
