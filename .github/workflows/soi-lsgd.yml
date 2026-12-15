@@ -19,10 +19,14 @@ on:
         description: 'In nguyen van cac dong, vd 0-70 (de trong thi bo qua)'
         required: false
         default: ''
+      gid:
+        description: 'Tab nao (mac dinh 564238438 = tab LSGD)'
+        required: false
+        default: '564238438'
 
 env:
   PUB: "2PACX-1vQixCYaeu1pDTbtSq9ViB1eJRRG5Kaw1cPILnBZ7y8m13LrTZsxikP8HFDBQgl0cT5cXQOaqh1d70CD"
-  GID: "564238438"
+  GID_MAC_DINH: "564238438"
   GOC: "https://bc-pkt.vercel.app"
 
 jobs:
@@ -36,7 +40,11 @@ jobs:
           node-version: '20'
 
       - name: Keo luoi tho
+        env:
+          GID_VAO: ${{ inputs.gid }}
         run: |
+          GID="${GID_VAO:-$GID_MAC_DINH}"
+          echo "tab gid=$GID" | tee -a /tmp/kq.log
           curl -sS -m 290 -G "$GOC/api/sheet" \
             --data-urlencode "url=https://docs.google.com/spreadsheets/d/e/$PUB/pubhtml?gid=$GID&single=true" \
             --data-urlencode "gid=$GID" --data-urlencode 'raw=1' \
