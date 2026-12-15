@@ -9,7 +9,12 @@
 name: Soi nguon LSGD
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      tim:
+        description: 'Bieu thuc tim trong luoi (mac dinh dispute/cancel)'
+        required: false
+        default: 'dispute|cancel|hu[yỷ]'
 
 env:
   PUB: "2PACX-1vQixCYaeu1pDTbtSq9ViB1eJRRG5Kaw1cPILnBZ7y8m13LrTZsxikP8HFDBQgl0cT5cXQOaqh1d70CD"
@@ -39,13 +44,16 @@ jobs:
       # File dang doi ten nhom DISPUTE -> CANCEL. In ra moi o co chu do,
       # kem dong/cot, de biet file THAT SU dang ghi gi va o dau.
       - name: Soi ten nhom trong file
+        env:
+          TIM: ${{ inputs.tim }}
         run: |
           node -e '
             const g = JSON.parse(require("fs").readFileSync("/tmp/g.json","utf8")).grid || [];
             const hit = [];
+            const re = new RegExp(process.env.TIM || "dispute|cancel", "i");
             g.forEach((r, i) => (r || []).forEach((c, j) => {
               const s = String(c ?? "").trim();
-              if (/dispute|cancel|hu[yỷ]|h.y don/i.test(s)) hit.push(`dong ${i} cot ${j}: ${s}`);
+              if (re.test(s)) hit.push(`dong ${i} cot ${j}: ${s}`);
             }));
             console.log(hit.slice(0, 50).join("\n") || "(khong thay chu nao)");
             console.log("tong so o khop:", hit.length);
