@@ -15,6 +15,10 @@ on:
         description: 'Bieu thuc tim trong luoi (mac dinh dispute/cancel)'
         required: false
         default: 'dispute|cancel|hu[yỷ]'
+      in_dong:
+        description: 'In nguyen van cac dong, vd 0-70 (de trong thi bo qua)'
+        required: false
+        default: ''
 
 env:
   PUB: "2PACX-1vQixCYaeu1pDTbtSq9ViB1eJRRG5Kaw1cPILnBZ7y8m13LrTZsxikP8HFDBQgl0cT5cXQOaqh1d70CD"
@@ -57,6 +61,23 @@ jobs:
             }));
             console.log(hit.slice(0, 50).join("\n") || "(khong thay chu nao)");
             console.log("tong so o khop:", hit.length);
+          ' 2>&1 | tee -a /tmp/kq.log
+
+      # In nguyen van mot khoang dong de xem cau truc that: moi o kem so cot.
+      - name: In nguyen van cac dong
+        if: inputs.in_dong != ''
+        env:
+          DONG: ${{ inputs.in_dong }}
+        run: |
+          node -e '
+            const g = JSON.parse(require("fs").readFileSync("/tmp/g.json","utf8")).grid || [];
+            const [a, b] = String(process.env.DONG).split("-").map(Number);
+            for (let i = a; i <= Math.min(b, g.length - 1); i++) {
+              const o = (g[i] || []).map((c, j) => [j, String(c ?? "").trim()])
+                .filter(([, v]) => v !== "").slice(0, 9)
+                .map(([j, v]) => `${j}:${v.slice(0, 46)}`);
+              console.log(`r${String(i).padStart(3)} | ${o.join("  ")}`);
+            }
           ' 2>&1 | tee -a /tmp/kq.log
 
       - name: Dung tin mau (KHONG gui Telegram)
