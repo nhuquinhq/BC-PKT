@@ -1,12 +1,10 @@
-# Đồng hồ hẹn giờ cho bot CPV Telegram. Cron của GitHub hay bị trễ /
-# bỏ chuyến lúc cao điểm (đã dính: bỏ hẳn khung 10h & 15h ngày 04/08),
-# nên gọi NHIỀU LẦN quanh giờ hẹn (né phút :00 đông đúc) với ?auto=1 —
-# server tự quyết: chỉ bắn đúng khung 12h · 18h · 23h30 VN, mỗi khung
-# 1 lần (khóa chống trùng nằm ở Upstash KV). Ping chạy CẢ NGÀY mỗi
-# 15 phút — đã dính vụ GitHub hoãn chuyến tới 4 tiếng (04/08) nên nếu
-# chỉ đặt ping quanh giờ hẹn là trễ phát trôi luôn cửa sổ; ping cả
-# ngày thì luôn có chuyến rơi vào cửa sổ. Dùng GitHub Actions vì
-# Vercel gói Hobby chỉ cho cron chạy 1 lần/ngày.
+# Bot CPV theo BE ĐANG TẮT (cờ BOT_CPV_TAT trong lib/reports.js, 16/12).
+# Giữ lịch này lại vì nó vẫn có việc: route /api/bot/cpv kéo bot LSGD ở
+# nhánh ?auto=1, nên mỗi chuyến gọi ở đây là một nhịp đồng hồ dự phòng cho
+# bot LSGD. Bật lại bot CPV thì lịch này chạy luôn, không phải dựng lại.
+#
+# Cron cua GitHub hay bi tre / bo chuyen luc cao diem (do 7 ngay dau thang
+# 12: dat 672 chuyen, thuc nhan 18) nen day chi la lop do.
 name: Bot CPV Telegram
 
 on:

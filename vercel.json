@@ -1,7 +1,13 @@
 {
   "framework": "nextjs",
   "crons": [
-    { "path": "/api/bot/cpv?auto=1", "schedule": "0 5 * * *" },
-    { "path": "/api/bot/cpv?auto=1", "schedule": "30 16 * * *" }
+    {
+      "path": "/api/bot/lsgd?auto=1",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/bot/lsgd?auto=1",
+      "schedule": "30 16 * * *"
+    }
   ]
 }
