@@ -25,7 +25,7 @@
    Gọi tay để thử: /api/bot/cpv?preview=1
    ============================================================ */
 
-import { getReport, BOT_CPV_SHEET } from '@/lib/reports';
+import { getReport, BOT_CPV_SHEET, BOT_CPV_TAT } from '@/lib/reports';
 import { GET as docSoLieu } from '@/app/api/cpv/route';
 import { GET as banLsgd } from '@/app/api/bot/lsgd/route';
 
@@ -67,6 +67,9 @@ export async function GET(request) {
      Chỉ bắn đúng khung 10·15·18·21·23h VN, mỗi khung 1 lần — khóa chống
      gửi trùng đặt ở Upstash KV (cùng store với phân quyền). */
   const nowVN = vnNow();
+  /* Cờ tắt. preview vẫn dựng tin được để còn soi, chỉ không gửi. */
+  const dangTat = BOT_CPV_TAT && process.env.BOT_CPV_BAT !== '1';
+  const LY_DO_TAT = 'Bot CPV theo BE đang tắt theo yêu cầu. Route vẫn chạy để kéo bot LSGD.';
   let autoKv = null; /* khóa khung giờ đã giành — chốt cả ngày sau khi gửi xong */
   let kqLsgd = null; /* kết quả chuyến kéo bot LSGD, trả kèm cho dễ soi */
 
@@ -170,6 +173,13 @@ export async function GET(request) {
       kqLsgd = { error: `kéo bot LSGD lỗi: ${e.message}` };
     }
 
+    /* Bot này đang tắt: đã kéo bot LSGD xong thì nghỉ, không giành khoá
+       khung giờ, không đọc file, không gửi gì. */
+    if (dangTat) {
+      await ghiVet('bot CPV đang TẮT — chỉ kéo bot LSGD');
+      return Response.json({ sent: false, tat: true, ly_do: LY_DO_TAT, lsgd: kqLsgd });
+    }
+
     const phutVN = Number(nowVN.gio.slice(0, 2)) * 60 + Number(nowVN.gio.slice(3, 5));
     /* Đánh dấu ĐỒNG HỒ CÓ GỌI trong giờ này */
     if (kvU && kvT) {
@@ -222,6 +232,12 @@ export async function GET(request) {
       /* chưa nối KV: chỉ cho lần gọi đầu cửa sổ đi qua để không gửi trùng */
       return Response.json({ sent: false, skip: 'chưa nối KV — chỉ gửi lần gọi đầu khung', lsgd: kqLsgd });
     }
+  }
+
+  /* Gọi tay cũng không bắn khi đang tắt. Vẫn cho preview đi tiếp. */
+  if (dangTat && !preview) {
+    await ghiVet('gọi tay nhưng bot CPV đang TẮT');
+    return Response.json({ sent: false, tat: true, ly_do: LY_DO_TAT });
   }
 
   /* Số liệu lấy theo cấu hình PKT8, nhưng CHỈ THÁNG ĐANG CHẠY:
