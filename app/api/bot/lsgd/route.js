@@ -9,14 +9,15 @@
    khóa chống bắn trùng đặt ở Upstash KV.
 
    ĐỒNG HỒ (sau 16/12, khi bot CPV theo BE đã tắt):
-   - Vercel Cron gọi THẲNG route này, 12:00 và 23:30 giờ VN (vercel.json).
+   - Vercel Cron gọi THẲNG route này, 6:00 sáng và 23:30 giờ VN
+     (vercel.json: 0 23 * * * và 30 16 * * * giờ UTC).
    - Đồng hồ ngoài repo gõ mỗi giờ phút 52 nhưng chỉ biết địa chỉ
      /api/bot/cpv; route đó vẫn kéo route này ở nhánh ?auto=1 nên nhịp :52
      vẫn tới. Chuyển được đồng hồ ngoài sang gọi thẳng /api/bot/lsgd?auto=1
      thì bỏ được chuyến kéo đó.
-   - Khung 6h có thể đặt Vercel Cron được (cửa sổ rộng nguyên giờ nên gói
-     Hobby nổ đâu trong giờ cũng trúng), hiện chưa đặt — đang trông vào
-     nhịp :52 và lịch GitHub.
+   - Khung 6h (tổng kết ngày) có Vercel Cron riêng vì đây là tin quan
+     trọng nhất: cửa sổ rộng nguyên giờ nên gói Hobby nổ đâu trong giờ
+     cũng trúng. Khung 12h nhường lại chỗ, trông vào nhịp :52.
    Lịch GitHub trong .github/workflows/bot-lsgd.yml chỉ còn là lớp đỡ:
    GitHub bỏ gần hết chuyến — 7 ngày đầu tháng 12 đặt 672 chuyến, thực
    nhận 18, nên đêm 10/12 khung 0h không nổ. ĐỪNG tin một mình nó.
