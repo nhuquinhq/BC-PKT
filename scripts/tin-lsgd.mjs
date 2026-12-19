@@ -42,6 +42,10 @@ console.error(`[soi] cột ngày: ${kq.ngay_cot} · số ngày: ${kq.so_ngay} ·
 /* Mục D đang để trống cột Total (10/12/2026) nên số đơn lũy kế từng sàn
    không có số thật mà lấy. Tin vẫn in khi nào file điền cột đó. Không suy
    ra từ TB/ngày: file làm tròn TB/ngày về số nguyên, nhân lên là số tự đoán. */
+console.error(
+  `[soi] team: tiền ${kq.team_tien?.length ?? 'KHÔNG CÓ'} dòng · đơn ${kq.team_don?.length ?? '-'} · arpu ${kq.team_arpu?.length ?? '-'}` +
+    ` · mẫu ${JSON.stringify((kq.team_tien || []).slice(0, 2))}`
+);
 const dTot = kq.san_don.filter((s) => s.total > 0).length;
 console.error(
   `[soi] mục D: ${dTot}/${kq.san_don.length} sàn có số ở cột Total` +
