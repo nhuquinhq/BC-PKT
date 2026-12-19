@@ -2,9 +2,8 @@
    BOT bắn "CPV theo LSGD" vào TOPIC Telegram t.me/c/3918036673/1016.
 
    Bốn khung giờ VN: 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy, còn
-   khung CHỐT NGÀY HÔM TRƯỚC mở từ 00:15 (ngày đã xong hẳn nên bỏ dòng
-   "mới tới"). Không phải 00:00: nguồn bơm số mỗi giờ một lần vào đầu
-   giờ, bắn sớm hơn là đọc nhằm bản của lượt 23h.
+   6h SÁNG bắn TỔNG KẾT NGÀY HÔM TRƯỚC (bỏ dòng "mới tới"). Để tới 6h vì
+   số của một ngày còn chạy sau nửa đêm — đơn huỷ và hoàn tiền về dần.
    Ba khung đầu trùng khung bot CPV theo BE nên hai con bắn cùng lúc;
    riêng 0h chỉ con này bắn. Mỗi khung một lần, cửa sổ rộng nguyên giờ,
    khóa chống bắn trùng đặt ở Upstash KV.
@@ -15,8 +14,9 @@
      /api/bot/cpv; route đó vẫn kéo route này ở nhánh ?auto=1 nên nhịp :52
      vẫn tới. Chuyển được đồng hồ ngoài sang gọi thẳng /api/bot/lsgd?auto=1
      thì bỏ được chuyến kéo đó.
-   - Khung 0h15 KHÔNG đặt Vercel Cron được: gói Hobby nổ đâu đó trong giờ,
-     rơi vào 00:0x là bị coi ngoài khung. Khung đó trông vào nhịp :52.
+   - Khung 6h có thể đặt Vercel Cron được (cửa sổ rộng nguyên giờ nên gói
+     Hobby nổ đâu trong giờ cũng trúng), hiện chưa đặt — đang trông vào
+     nhịp :52 và lịch GitHub.
    Lịch GitHub trong .github/workflows/bot-lsgd.yml chỉ còn là lớp đỡ:
    GitHub bỏ gần hết chuyến — 7 ngày đầu tháng 12 đặt 672 chuyến, thực
    nhận 18, nên đêm 10/12 khung 0h không nổ. ĐỪNG tin một mình nó.
@@ -56,16 +56,17 @@ function vnNow() {
   };
 }
 
-/* Bốn khung. 12h · 18h · 23h bắn số TRONG NGÀY đang chạy; 0h bắn CHỐT
-   NGÀY HÔM TRƯỚC — lúc đó ngày đã xong hẳn, không còn "mới tới HH:MM".
-   Khung 0h phải nằm trong giờ 00 chứ không kéo dài hơn: qua 01h mà bắn
-   thì vừa muộn vừa dễ đụng số ngày mới. */
+/* Bốn khung. 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy; 6h sáng bắn
+   TỔNG KẾT NGÀY HÔM TRƯỚC — ngày đã xong hẳn nên bỏ dòng "mới tới HH:MM". */
 const KHUNG = [
-  /* Mở cửa sổ từ 00:15 chứ không phải 00:00. Đo ngày 14/12: nguồn bơm số
-     MỖI GIỜ MỘT LẦN vào đầu giờ (đứng yên 09:30–09:58, đổi lúc 10:02, lại
-     đứng yên tới 10:28). Bắn trước 00:15 là đọc nhằm bản của lượt 23h,
-     hụt nguyên tiếng cuối ngày. */
-  { key: '00h', a: 15, b: 59, chot: true },
+  /* Tổng kết một ngày bắn lúc 6h SÁNG HÔM SAU (chị Quinh đổi ngày 19/12),
+     không phải 0h15 như trước. Số của một ngày còn chạy sau nửa đêm: đơn
+     huỷ và hoàn tiền về dần, đo ngày 14/12 thấy tỉ lệ huỷ của một ngày
+     tăng từ 7,7% sau một ngày lên 16–17% sau ba ngày. Để tới 6h sáng thì
+     nguồn đã bơm thêm sáu lượt, số sát hơn hẳn.
+     Cửa sổ rộng nguyên giờ 06 nên mọi đồng hồ rơi vào đâu trong giờ cũng
+     bắn được. */
+  { key: '06h', a: 6 * 60, b: 6 * 60 + 59, chot: true },
   { key: '12h', a: 12 * 60, b: 12 * 60 + 59 },
   { key: '18h', a: 18 * 60, b: 18 * 60 + 59 },
   { key: '23h30', a: 23 * 60, b: 23 * 60 + 59 },
