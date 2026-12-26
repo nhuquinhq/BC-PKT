@@ -18,10 +18,10 @@ name: Bot CPV theo LSGD
 
 on:
   schedule:
-    # Go sau phut 15: bot khong doc trong 15 phut dau moi gio (nguon CPV
-    # bom so vao dau gio, ban do dang song toi quá 10 phut). Go luc :10
-    # chi to bi tu choi.
-    - cron: '16,31,46 * * * *'
+    # Chi go trong NUA SAU moi gio: bot khong doc truoc phut 30 (nguon CPV
+    # bom so vao dau gio, ban do dang song toi qua 10 phut). Go som chi to
+    # bi tu choi.
+    - cron: '31,41,51 * * * *'
   workflow_dispatch:
     inputs:
       ban_ngay:

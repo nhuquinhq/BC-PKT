@@ -1,8 +1,8 @@
 /* ============================================================
    BOT bắn "CPV theo LSGD" vào TOPIC Telegram t.me/c/3918036673/1016.
 
-   Bốn khung giờ VN: 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy, còn
-   6h SÁNG bắn TỔNG KẾT NGÀY HÔM TRƯỚC (bỏ dòng "mới tới"). Để tới 6h vì
+   Bốn mốc giờ VN: 12:30 · 18:30 · 23:30 bắn số TRONG NGÀY đang chạy,
+   còn 6:30 SÁNG bắn TỔNG KẾT NGÀY HÔM TRƯỚC (bỏ dòng "mới tới"). Để tới 6h vì
    số của một ngày còn chạy sau nửa đêm — đơn huỷ và hoàn tiền về dần.
    Ba khung đầu trùng khung bot CPV theo BE nên hai con bắn cùng lúc;
    riêng 0h chỉ con này bắn. Mỗi khung một lần, cửa sổ rộng nguyên giờ,
@@ -59,7 +59,8 @@ function vnNow() {
 
 /* Bốn khung. 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy; 6h sáng bắn
    TỔNG KẾT NGÀY HÔM TRƯỚC — ngày đã xong hẳn nên bỏ dòng "mới tới HH:MM". */
-/* KHÔNG đọc trong 15 phút đầu mỗi giờ. Nguồn CPV bơm số MỖI GIỜ MỘT LẦN
+/* KHÔNG đọc trong NỬA ĐẦU mỗi giờ: chị Quinh chốt các mốc 12:30 · 18:30
+   · 23:30 và 6:30 sáng (26/12). Nguồn CPV bơm số MỖI GIỜ MỘT LẦN
    vào đầu giờ, và bản dở dang sống khá lâu: ngày 15/12 lúc 13:05 file còn
    cụt (tròn 10.000 đơn, 9 ngày), tới 13:16 mới đủ. Đọc trúng lúc đó là
    bắn ra số thiếu — đã dính ba lần: 15/12, 19/12 (mất khối team) và 25/12
@@ -67,9 +68,10 @@ function vnNow() {
 
    Chặn ở phía bot chứ không ở đồng hồ, vì hai đồng hồ chắc nhất lại là
    hai cái không chọn được phút: Vercel Cron gói Hobby nổ bừa trong giờ,
-   còn đồng hồ ngoài repo thì không nằm trong tay mình. Cửa sổ vẫn kéo
-   tới hết giờ nên nhịp nào sau phút 15 cũng bắn được. */
-const PHUT_SOM = 15;
+   còn đồng hồ ngoài repo thì không nằm trong tay mình. Cửa sổ kéo từ
+   phút 30 tới hết giờ, nên nhịp nào trong nửa sau cũng bắn được — đồng
+   hồ ngoài gõ :52, lịch GitHub gõ :31 :41 :51. */
+const PHUT_SOM = 30;
 
 /* Bốn khung giờ VN. 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy; 6h
    sáng bắn TỔNG KẾT NGÀY HÔM TRƯỚC — ngày đã xong hẳn nên bỏ dòng "mới
