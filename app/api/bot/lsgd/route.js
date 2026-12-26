@@ -59,18 +59,28 @@ function vnNow() {
 
 /* Bốn khung. 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy; 6h sáng bắn
    TỔNG KẾT NGÀY HÔM TRƯỚC — ngày đã xong hẳn nên bỏ dòng "mới tới HH:MM". */
+/* KHÔNG đọc trong 15 phút đầu mỗi giờ. Nguồn CPV bơm số MỖI GIỜ MỘT LẦN
+   vào đầu giờ, và bản dở dang sống khá lâu: ngày 15/12 lúc 13:05 file còn
+   cụt (tròn 10.000 đơn, 9 ngày), tới 13:16 mới đủ. Đọc trúng lúc đó là
+   bắn ra số thiếu — đã dính ba lần: 15/12, 19/12 (mất khối team) và 25/12
+   (tin tổng kết chỉ có 17 ngày).
+
+   Chặn ở phía bot chứ không ở đồng hồ, vì hai đồng hồ chắc nhất lại là
+   hai cái không chọn được phút: Vercel Cron gói Hobby nổ bừa trong giờ,
+   còn đồng hồ ngoài repo thì không nằm trong tay mình. Cửa sổ vẫn kéo
+   tới hết giờ nên nhịp nào sau phút 15 cũng bắn được. */
+const PHUT_SOM = 15;
+
+/* Bốn khung giờ VN. 12h · 18h · 23h30 bắn số TRONG NGÀY đang chạy; 6h
+   sáng bắn TỔNG KẾT NGÀY HÔM TRƯỚC — ngày đã xong hẳn nên bỏ dòng "mới
+   tới HH:MM". Để tới 6h chứ không phải 0h vì số của một ngày còn chạy
+   sau nửa đêm: đo ngày 14/12 thấy tỉ lệ đơn huỷ của một ngày tăng từ
+   7,7% sau một ngày lên 16–17% sau ba ngày. */
 const KHUNG = [
-  /* Tổng kết một ngày bắn lúc 6h SÁNG HÔM SAU (chị Quinh đổi ngày 19/12),
-     không phải 0h15 như trước. Số của một ngày còn chạy sau nửa đêm: đơn
-     huỷ và hoàn tiền về dần, đo ngày 14/12 thấy tỉ lệ huỷ của một ngày
-     tăng từ 7,7% sau một ngày lên 16–17% sau ba ngày. Để tới 6h sáng thì
-     nguồn đã bơm thêm sáu lượt, số sát hơn hẳn.
-     Cửa sổ rộng nguyên giờ 06 nên mọi đồng hồ rơi vào đâu trong giờ cũng
-     bắn được. */
-  { key: '06h', a: 6 * 60, b: 6 * 60 + 59, chot: true },
-  { key: '12h', a: 12 * 60, b: 12 * 60 + 59 },
-  { key: '18h', a: 18 * 60, b: 18 * 60 + 59 },
-  { key: '23h30', a: 23 * 60, b: 23 * 60 + 59 },
+  { key: '06h', a: 6 * 60 + PHUT_SOM, b: 6 * 60 + 59, chot: true },
+  { key: '12h', a: 12 * 60 + PHUT_SOM, b: 12 * 60 + 59 },
+  { key: '18h', a: 18 * 60 + PHUT_SOM, b: 18 * 60 + 59 },
+  { key: '23h30', a: 23 * 60 + PHUT_SOM, b: 23 * 60 + 59 },
 ];
 
 /* Lùi một ngày theo lịch VN. Tự trừ 1 vào chuỗi dd/mm/yyyy là sai ở mùng
